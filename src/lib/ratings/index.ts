@@ -1,56 +1,46 @@
 // Rating engine. The exported signatures are a contract (docs/tickets/T0-scaffolding.md#6).
-// T2 replaces the STUB bodies with the real rules from docs/decisions.md#ratings.
-import { and, eq, sql } from 'drizzle-orm';
+// Rules: docs/decisions.md#ratings. The pure math lives in ./math (unit-tested without a DB).
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DbOrTx } from '@/db';
 import { profiles, userAttributes, userCategoryRatings } from '@/db/schema';
-import { ATTRIBUTES, CATEGORIES, type Position } from '@/lib/constants';
-import type { ApplyXpResult, OnboardingInput } from './types';
+import { ApiError } from '@/lib/api/errors';
+import { ATTRIBUTES } from '@/lib/constants';
+import { computeCategoryRatings, computeOverall, levelUp, xpToNext } from './math';
+import type { ApplyXpResult } from './types';
 
 export type { ApplyXpResult, Experience, Frequency, Level, OnboardingInput } from './types';
+export { computeCategoryRatings, computeOverall, computeStartingRatings, xpToNext } from './math';
 
-const STUB_RATING = 50;
-
-function categoryIdOf(attributeId: number): number {
-  const attr = ATTRIBUTES.find((a) => a.id === attributeId);
-  if (!attr) throw new Error(`Unknown attribute id ${attributeId}`);
-  return attr.categoryId;
+/** Locks the user's profile row and returns its position. Throws 404 if there's no profile. */
+async function lockProfile(tx: DbOrTx, userId: string) {
+  const [profile] = await tx
+    .select({ position: profiles.position })
+    .from(profiles)
+    .where(eq(profiles.id, userId))
+    .for('update');
+  if (!profile) throw new ApiError(404, 'not_found', 'Profile not found');
+  return profile;
 }
 
-/** XP needed to go from `rating` to `rating + 1`. STUB (T2): flat 30. */
-export function xpToNext(rating: number): number {
-  void rating;
-  return 30;
-}
-
-/** Starting rating for each of the 40 attributes. STUB (T2): every attribute 50. */
-export function computeStartingRatings(
-  input: OnboardingInput,
-): { attributeId: number; rating: number }[] {
-  void input;
-  return ATTRIBUTES.map((a) => ({ attributeId: a.id, rating: STUB_RATING }));
-}
-
-/** Category ratings from attribute ratings. STUB (T2): every category 50. */
-export function computeCategoryRatings(
-  attrs: { attributeId: number; rating: number }[],
-): { categoryId: number; rating: number }[] {
-  void attrs;
-  return CATEGORIES.map((c) => ({ categoryId: c.id, rating: STUB_RATING }));
-}
-
-/** Position-weighted overall. STUB (T2): always 50. */
-export function computeOverall(
-  position: Position,
+/** Upserts category ratings for one user. */
+async function upsertCategoryRatings(
+  tx: DbOrTx,
+  userId: string,
   categories: { categoryId: number; rating: number }[],
-): number {
-  void position;
-  void categories;
-  return STUB_RATING;
+) {
+  if (categories.length === 0) return;
+  await tx
+    .insert(userCategoryRatings)
+    .values(categories.map((c) => ({ userId, categoryId: c.categoryId, rating: c.rating })))
+    .onConflictDoUpdate({
+      target: [userCategoryRatings.userId, userCategoryRatings.categoryId],
+      set: { rating: sql`excluded.rating` },
+    });
 }
 
 /**
  * Adds XP to one attribute, levels it up and recalculates its category and the overall.
- * STUB (T2): only adds `amount` to `xp` and returns the current stored values.
+ * Call it inside a transaction. Throws 404 if the user has no such attribute row.
  */
 export async function applyXp(
   tx: DbOrTx,
@@ -58,40 +48,74 @@ export async function applyXp(
   attributeId: number,
   amount: number,
 ): Promise<ApplyXpResult> {
-  const [attr] = await tx
-    .update(userAttributes)
-    .set({ xp: sql`${userAttributes.xp} + ${amount}` })
-    .where(and(eq(userAttributes.userId, userId), eq(userAttributes.attributeId, attributeId)))
-    .returning();
-  if (!attr) throw new Error(`No user_attributes row for ${userId}/${attributeId}`);
+  if (!Number.isInteger(amount) || amount < 0) {
+    throw new Error(`applyXp: amount must be a non-negative integer, got ${amount}`);
+  }
 
-  const categoryId = categoryIdOf(attributeId);
-  const [cat] = await tx
-    .select({ rating: userCategoryRatings.rating })
-    .from(userCategoryRatings)
+  // Lock the profile first: it serialises every rating change for this user, so two drills
+  // finishing at once can't each recalculate the category/overall from stale attribute values.
+  const { position } = await lockProfile(tx, userId);
+
+  const [row] = await tx
+    .select({ rating: userAttributes.rating, xp: userAttributes.xp })
+    .from(userAttributes)
+    .where(and(eq(userAttributes.userId, userId), eq(userAttributes.attributeId, attributeId)))
+    .for('update');
+  if (!row) throw new ApiError(404, 'not_found', 'Attribute not found');
+
+  const next = levelUp(row.rating, row.xp, amount);
+  await tx
+    .update(userAttributes)
+    .set({ rating: next.rating, xp: next.xp })
+    .where(and(eq(userAttributes.userId, userId), eq(userAttributes.attributeId, attributeId)));
+
+  // Recalculate this attribute's category from all its attributes.
+  const categoryId = ATTRIBUTES.find((a) => a.id === attributeId)!.categoryId;
+  const categoryAttributeIds = ATTRIBUTES.filter((a) => a.categoryId === categoryId).map(
+    (a) => a.id,
+  );
+  const siblings = await tx
+    .select({ attributeId: userAttributes.attributeId, rating: userAttributes.rating })
+    .from(userAttributes)
     .where(
-      and(eq(userCategoryRatings.userId, userId), eq(userCategoryRatings.categoryId, categoryId)),
+      and(
+        eq(userAttributes.userId, userId),
+        inArray(userAttributes.attributeId, categoryAttributeIds),
+      ),
     );
-  const { overall } = await recalcUserRatings(tx, userId);
+  const [category] = computeCategoryRatings(siblings);
+  await upsertCategoryRatings(tx, userId, [category]);
+
+  // Recalculate the overall from every category rating.
+  const categories = await tx
+    .select({ categoryId: userCategoryRatings.categoryId, rating: userCategoryRatings.rating })
+    .from(userCategoryRatings)
+    .where(eq(userCategoryRatings.userId, userId));
+  const overall = computeOverall(position, categories);
+  await tx.update(profiles).set({ overall }).where(eq(profiles.id, userId));
 
   return {
     attributeId,
-    oldRating: attr.rating,
-    newRating: attr.rating,
-    xp: attr.xp,
-    xpToNext: xpToNext(attr.rating),
+    oldRating: row.rating,
+    newRating: next.rating,
+    xp: next.xp,
+    xpToNext: xpToNext(next.rating),
     categoryId,
-    categoryRating: cat?.rating ?? attr.rating,
+    categoryRating: category.rating,
     overall,
   };
 }
 
-/** Rewrites the user's category ratings and overall. STUB (T2): returns the stored overall. */
+/** Rewrites the user's six category ratings and overall from their attribute ratings. */
 export async function recalcUserRatings(tx: DbOrTx, userId: string): Promise<{ overall: number }> {
-  const [profile] = await tx
-    .select({ overall: profiles.overall })
-    .from(profiles)
-    .where(eq(profiles.id, userId));
-  if (!profile) throw new Error(`No profile for ${userId}`);
-  return { overall: profile.overall };
+  const { position } = await lockProfile(tx, userId);
+  const attrs = await tx
+    .select({ attributeId: userAttributes.attributeId, rating: userAttributes.rating })
+    .from(userAttributes)
+    .where(eq(userAttributes.userId, userId));
+  const categories = computeCategoryRatings(attrs);
+  await upsertCategoryRatings(tx, userId, categories);
+  const overall = computeOverall(position, categories);
+  await tx.update(profiles).set({ overall }).where(eq(profiles.id, userId));
+  return { overall };
 }
