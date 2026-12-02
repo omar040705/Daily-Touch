@@ -1,7 +1,7 @@
 # Daily-Touch
 Gamified football (soccer) improvement tracker which tracks drill completion and game stats, allowing amateur players to measure their growth and progress.
 
-**Production:** _TODO: add the Vercel URL once the project is linked._
+**Production:** https://daily-touch-gray.vercel.app (deploys from `main`)
 
 Stack: Next.js 16 (App Router) + React + TypeScript, Drizzle ORM, Supabase (Postgres, Auth, Storage), Tailwind + shadcn/ui, deployed on Vercel. Project docs are in [docs/](docs/README.md); start with [CLAUDE.md](CLAUDE.md).
 
@@ -68,3 +68,4 @@ Cloud `.env` values (from **Connect** on the Supabase dashboard, type URI):
 Never run `db:seed:dev` against the cloud DB.
 
 Vercel: import the GitHub repo, and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` (pooler, 6543) for Preview and Production. Don't set `ALLOW_DEV_SEED` or `DEV_SEED_PASSWORD` there.
+Env vars are set by hand, not through the Vercel Supabase integration (it doesn't set `DATABASE_URL` and can create a separate Supabase project).
