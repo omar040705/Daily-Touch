@@ -5,38 +5,74 @@ import { profiles } from '@/db/schema';
 import { ApiError } from '@/lib/api';
 import { AVATARS_BUCKET, signedAvatarUrl } from '@/lib/storage';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { PHOTO_ERRORS, avatarPath, checkPhoto } from './photo';
+import {
+  CREST_ERRORS,
+  PHOTO_ERRORS,
+  avatarPath,
+  checkPhoto,
+  crestPath,
+  type AvatarExtension,
+  type ImageErrors,
+} from './photo';
 
-function invalidPhoto(message: string): ApiError {
-  return new ApiError(400, 'validation_error', message, { fieldErrors: { photo: [message] } });
+/** The two images a profile can have. Both live in the private avatars bucket. */
+const IMAGES = {
+  photo: { column: 'photoPath', field: 'photo', errors: PHOTO_ERRORS, path: avatarPath },
+  crest: { column: 'crestPath', field: 'crest', errors: CREST_ERRORS, path: crestPath },
+} as const satisfies Record<
+  string,
+  {
+    column: 'photoPath' | 'crestPath';
+    field: string;
+    errors: ImageErrors;
+    path: (userId: string, ext: AvatarExtension) => string;
+  }
+>;
+
+type ImageKind = keyof typeof IMAGES;
+
+function invalidImage(kind: ImageKind, message: string): ApiError {
+  return new ApiError(400, 'validation_error', message, {
+    fieldErrors: { [IMAGES[kind].field]: [message] },
+  });
 }
 
-/**
- * Validates and stores the user's avatar at `avatars/{userId}/avatar.{ext}`, points the profile
- * at it and returns a fresh signed URL. Throws 400 validation_error for a bad file.
- */
-export async function uploadPhoto(
-  userId: string,
-  photo: FormDataEntryValue | null,
-): Promise<{ photoUrl: string }> {
-  if (!(photo instanceof Blob)) throw invalidPhoto(PHOTO_ERRORS.missing);
-
-  // Check the declared type and size before reading the whole file into memory.
-  const declared = checkPhoto(photo);
-  if (!declared.ok) throw invalidPhoto(declared.message);
-
-  const bytes = new Uint8Array(await photo.arrayBuffer());
-  const check = checkPhoto({ type: photo.type, size: bytes.byteLength }, bytes.subarray(0, 16));
-  if (!check.ok) throw invalidPhoto(check.message);
-
-  const [current] = await db
-    .select({ photoPath: profiles.photoPath })
+async function currentPath(userId: string, kind: ImageKind): Promise<string | null> {
+  const [row] = await db
+    .select({ path: profiles[IMAGES[kind].column] })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1);
-  if (!current) throw new ApiError(404, 'not_found', 'Profile not found');
+  if (!row) throw new ApiError(404, 'not_found', 'Profile not found');
+  return row.path;
+}
 
-  const path = avatarPath(userId, check.ext);
+/**
+ * Validates and stores a profile image at `avatars/{userId}/{avatar|crest}.{ext}`, points the
+ * profile at it and returns a fresh signed URL. Throws 400 validation_error for a bad file.
+ */
+async function uploadImage(
+  userId: string,
+  kind: ImageKind,
+  file: FormDataEntryValue | null,
+): Promise<string> {
+  const { errors, column } = IMAGES[kind];
+  if (!(file instanceof Blob)) throw invalidImage(kind, errors.missing);
+
+  // Check the declared type and size before reading the whole file into memory.
+  const declared = checkPhoto(file, undefined, errors);
+  if (!declared.ok) throw invalidImage(kind, declared.message);
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const check = checkPhoto(
+    { type: file.type, size: bytes.byteLength },
+    bytes.subarray(0, 16),
+    errors,
+  );
+  if (!check.ok) throw invalidImage(kind, check.message);
+
+  const previous = await currentPath(userId, kind);
+  const path = IMAGES[kind].path(userId, check.ext);
   const storage = createAdminClient().storage.from(AVATARS_BUCKET);
   const { error: uploadError } = await storage.upload(path, bytes, {
     contentType: check.mimeType,
@@ -45,15 +81,41 @@ export async function uploadPhoto(
   });
   if (uploadError) throw uploadError;
 
-  await db.update(profiles).set({ photoPath: path }).where(eq(profiles.id, userId));
+  await db
+    .update(profiles)
+    .set({ [column]: path })
+    .where(eq(profiles.id, userId));
 
   // Remove the previous file only after the profile points at the new one.
-  if (current.photoPath && current.photoPath !== path) {
-    const { error } = await storage.remove([current.photoPath]);
-    if (error) console.error('[profile] could not delete old avatar', current.photoPath, error);
+  if (previous && previous !== path) {
+    const { error } = await storage.remove([previous]);
+    if (error) console.error(`[profile] could not delete old ${kind}`, previous, error);
   }
 
-  const photoUrl = await signedAvatarUrl(path);
-  if (!photoUrl) throw new Error('Could not sign the uploaded avatar URL');
-  return { photoUrl };
+  const url = await signedAvatarUrl(path);
+  if (!url) throw new Error(`Could not sign the uploaded ${kind} URL`);
+  return url;
+}
+
+export async function uploadPhoto(
+  userId: string,
+  photo: FormDataEntryValue | null,
+): Promise<{ photoUrl: string }> {
+  return { photoUrl: await uploadImage(userId, 'photo', photo) };
+}
+
+export async function uploadCrest(
+  userId: string,
+  crest: FormDataEntryValue | null,
+): Promise<{ crestUrl: string }> {
+  return { crestUrl: await uploadImage(userId, 'crest', crest) };
+}
+
+/** Removes the team crest, so the card shows the default emblem again. */
+export async function removeCrest(userId: string): Promise<void> {
+  const previous = await currentPath(userId, 'crest');
+  if (!previous) return;
+  await db.update(profiles).set({ crestPath: null }).where(eq(profiles.id, userId));
+  const { error } = await createAdminClient().storage.from(AVATARS_BUCKET).remove([previous]);
+  if (error) console.error('[profile] could not delete crest', previous, error);
 }

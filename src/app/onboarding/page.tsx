@@ -24,9 +24,9 @@ export default async function OnboardingPage() {
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
       <Wordmark className="mb-10 inline-block" />
       <PageHeader
-        eyebrow="Step 1 of 1"
+        eyebrow="Scouting report"
         title="Build your player card"
-        description="Tell us a bit about how you play. We use it to set your starting ratings."
+        description="Tell us how you play. Your answers set your starting ratings, so your strengths show on the card from day one."
       />
       <OnboardingForm />
     </main>

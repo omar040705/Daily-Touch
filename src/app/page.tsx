@@ -3,25 +3,41 @@ import { redirect } from 'next/navigation';
 import { PlayerCard, type PlayerCardProps } from '@/components/player-card';
 import { buttonVariants } from '@/components/ui/button';
 import { Wordmark } from '@/components/wordmark';
-import { CATEGORIES } from '@/lib/constants';
 import { createClient } from '@/lib/supabase/server';
 
 // Showcase cards. A known frame slug picks the design without loading the frame's SVG.
-function sample(overall: number, ratings: number[], frameUrl: string | null): PlayerCardProps {
+const STAT_LABELS = [
+  ['pace', 'PAC', 'Pace'],
+  ['shooting', 'SHO', 'Shooting'],
+  ['technical', 'TEC', 'Technical'],
+  ['mental', 'MEN', 'Mental'],
+  ['defending', 'DEF', 'Defending'],
+  ['physical', 'PHY', 'Physical'],
+] as const;
+
+function sample(
+  overall: number,
+  ratings: number[],
+  stars: [number, number],
+  frameUrl: string | null,
+): PlayerCardProps {
   return {
     username: 'You',
     position: 'striker',
     overall,
     photoUrl: null,
+    crestUrl: null,
+    skillMoves: stars[0],
+    weakFoot: stars[1],
     frameUrl,
-    categories: CATEGORIES.map((c, i) => ({ slug: c.slug, name: c.name, rating: ratings[i] })),
+    stats: STAT_LABELS.map(([key, label, name], i) => ({ key, label, name, rating: ratings[i] })),
   };
 }
 
 const SHOWCASE = [
-  sample(58, [62, 55, 60, 30, 54, 10], null),
-  sample(81, [80, 79, 85, 41, 78, 13], null),
-  sample(71, [71, 72, 75, 36, 66, 12], 'frames/hero.svg'),
+  sample(58, [64, 60, 54, 55, 30, 62], [2, 3], null),
+  sample(80, [86, 85, 78, 79, 41, 80], [4, 4], null),
+  sample(71, [78, 75, 66, 72, 36, 71], [3, 3], 'frames/hero.svg'),
 ];
 
 export default async function Home() {

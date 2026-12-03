@@ -9,7 +9,13 @@ import { computeCategoryRatings, computeOverall, levelUp, xpToNext } from './mat
 import type { ApplyXpResult } from './types';
 
 export type { ApplyXpResult, Experience, Frequency, Level, OnboardingInput } from './types';
-export { computeCategoryRatings, computeOverall, computeStartingRatings, xpToNext } from './math';
+export {
+  computeCategoryRatings,
+  computeOverall,
+  computeStartingRatings,
+  computeStartingStars,
+  xpToNext,
+} from './math';
 
 /** Locks the user's profile row and returns its position. Throws 404 if there's no profile. */
 async function lockProfile(tx: DbOrTx, userId: string) {

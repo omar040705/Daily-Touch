@@ -89,11 +89,16 @@ export const profiles = pgTable(
       onDelete: 'set null',
     }),
     photoPath: text('photo_path'),
+    crestPath: text('crest_path'),
+    skillMoves: smallint('skill_moves').notNull().default(2),
+    weakFoot: smallint('weak_foot').notNull().default(2),
   },
   (t) => [
     check('profiles_username_check', sql`${t.username} ~ '^[a-z0-9_]{3,20}$'`),
     check('profiles_coins_check', sql`${t.coins} >= 0`),
     check('profiles_overall_check', sql`${t.overall} between 1 and 99`),
+    check('profiles_skill_moves_check', sql`${t.skillMoves} between 1 and 5`),
+    check('profiles_weak_foot_check', sql`${t.weakFoot} between 1 and 5`),
   ],
 ).enableRLS();
 

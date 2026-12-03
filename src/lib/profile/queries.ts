@@ -3,7 +3,9 @@ import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { cosmetics, profiles, userAttributes, userCategoryRatings } from '@/db/schema';
 import type { Position } from '@/lib/constants';
+import type { PlayerCardData } from './card-stats';
 import { cosmeticPublicUrl, signedAvatarUrl } from '@/lib/storage';
+import { toCardStats } from './card-stats';
 import {
   toAttributeStats,
   toCategoryRatings,
@@ -22,6 +24,9 @@ export type ProfileDto = {
   coins: number;
   overall: number;
   photoUrl: string | null;
+  crestUrl: string | null;
+  skillMoves: number;
+  weakFoot: number;
   equippedCosmetic: CosmeticDto | null;
 };
 
@@ -46,6 +51,9 @@ export async function getProfileDto(
         coins: profiles.coins,
         overall: profiles.overall,
         photoPath: profiles.photoPath,
+        crestPath: profiles.crestPath,
+        skillMoves: profiles.skillMoves,
+        weakFoot: profiles.weakFoot,
         cosmeticId: cosmetics.id,
         cosmeticName: cosmetics.name,
         cosmeticPrice: cosmetics.priceCoins,
@@ -69,6 +77,11 @@ export async function getProfileDto(
         }
       : null;
 
+  const [photoUrl, crestUrl] = await Promise.all([
+    signedAvatarUrl(row.photoPath),
+    signedAvatarUrl(row.crestPath),
+  ]);
+
   return {
     profile: {
       id: row.id,
@@ -76,7 +89,10 @@ export async function getProfileDto(
       position: row.position,
       coins: row.coins,
       overall: row.overall,
-      photoUrl: await signedAvatarUrl(row.photoPath),
+      photoUrl,
+      crestUrl,
+      skillMoves: row.skillMoves,
+      weakFoot: row.weakFoot,
       equippedCosmetic,
     },
     categories: toCategoryRatings(ratings),
@@ -97,4 +113,25 @@ export async function getAttributeStats(userId: string): Promise<AttributeStats>
       .where(eq(userAttributes.userId, userId)),
   ]);
   return toAttributeStats(ratings, attrs);
+}
+
+/** Everything the player card shows except the frame, or null if not onboarded. */
+export async function getPlayerCard(userId: string): Promise<PlayerCardData | null> {
+  const [dto, stats] = await Promise.all([getProfileDto(userId), getAttributeStats(userId)]);
+  if (!dto) return null;
+  return toPlayerCard(dto.profile, stats);
+}
+
+/** Card data from rows the caller already has (the profile page loads both anyway). */
+export function toPlayerCard(profile: ProfileDto, stats: AttributeStats): PlayerCardData {
+  return {
+    username: profile.username,
+    position: profile.position,
+    overall: profile.overall,
+    photoUrl: profile.photoUrl,
+    crestUrl: profile.crestUrl,
+    skillMoves: profile.skillMoves,
+    weakFoot: profile.weakFoot,
+    stats: toCardStats(profile.position, stats),
+  };
 }

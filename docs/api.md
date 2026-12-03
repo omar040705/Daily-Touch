@@ -41,6 +41,8 @@ type ProfileDto = {
   id: string; username: string; position: Position;
   coins: number; overall: number;
   photoUrl: string | null;                 // signed URL
+  crestUrl: string | null;                 // signed URL of the team crest
+  skillMoves: number; weakFoot: number;    // 1–5 stars
   equippedCosmetic: Cosmetic | null;
 };
 ```
@@ -69,8 +71,12 @@ Body:
   position: Position,
   experience: 'lt1' | '1to3' | '3to5' | '5plus',
   frequency: '0to1' | '2to3' | '4plus',
-  level: 'recreational' | 'school' | 'club' | 'academy' }
+  level: 'recreational' | 'school' | 'club' | 'academy',
+  answers: Partial<Record<QuestionId, 1 | 2 | 3 | 4 | 5>>, // confidence per question
+  skillMoves: 1 | 2 | 3 | 4 | 5,   // confidence → starting stars
+  weakFoot: 1 | 2 | 3 | 4 | 5 }
 ```
+`QuestionId` is an id from `QUESTIONS` in `src/lib/ratings/questionnaire.ts`. Every question asked for the chosen position (`questionsFor(position)`) must be answered, or it's a `400` with the missing ids under `answers.<id>`. Answers to questions that position isn't asked are ignored.
 → `201 { profile: { id, username, position, overall } }`. The client then goes to `/profile`. This is deliberately not the full `GET /api/profile` body, so T2 doesn't depend on T3's code.
 Errors: `400`; `409 already_onboarded`; `409 username_taken`.
 
@@ -83,6 +89,19 @@ Errors: `400`; `409 already_onboarded`; `409 username_taken`.
 `multipart/form-data` with field `photo` (jpeg/png/webp, ≤ 2 MB).
 → `200 { photoUrl: string }`
 Errors: `400 validation_error` (missing file, wrong type, too large).
+
+### `PUT /api/profile/crest`
+`multipart/form-data` with field `crest` (jpeg/png/webp, ≤ 2 MB).
+→ `200 { crestUrl: string }`
+Errors: `400 validation_error` (missing file, wrong type, too large).
+
+### `DELETE /api/profile/crest`
+→ `204`. Removes the crest; the card shows the default emblem again.
+
+### `POST /api/profile/stars`
+Body: `{ kind: 'skillMoves' | 'weakFoot' }`. Raises that rating by one star ([rules](decisions.md#star-ratings)).
+→ `200 { kind, stars: number, coins: number /* new balance */ }`
+Errors: `400`; `409 star_locked` (attribute target not met, or already 5★); `409 insufficient_coins`.
 
 ### `GET /api/stats/attributes`
 → `200`
