@@ -98,6 +98,18 @@ export function LockerRoom({
         <p className="text-sm">
           Balance: <span className="font-semibold">🪙 {coins}</span>
         </p>
+        {cosmetics.length === 0 ? (
+          <p className="max-w-64 text-center text-sm text-muted-foreground">
+            No frames in the store yet. Check back soon.
+          </p>
+        ) : (
+          !cosmetics.some((c) => c.owned) && (
+            <p className="max-w-64 text-center text-sm text-muted-foreground">
+              You don&apos;t own any frames yet. Earn coins from drills and goals, then buy one
+              here.
+            </p>
+          )
+        )}
       </div>
 
       {/* Store */}
