@@ -5,14 +5,7 @@ import { db } from '@/db';
 import { profiles } from '@/db/schema';
 import { createClient } from '@/lib/supabase/server';
 import { LogoutButton } from './logout-button';
-
-const NAV = [
-  { href: '/profile', label: 'Profile' },
-  { href: '/training', label: 'Training' },
-  { href: '/milestones', label: 'Milestones' },
-  { href: '/matchday', label: 'Matchday' },
-  { href: '/locker-room', label: 'Locker Room' },
-] as const;
+import { NavMenu } from './nav-menu';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -30,17 +23,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-4 py-3">
-          <Link href="/profile" className="font-bold">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <Link href="/profile" className="mr-auto font-bold sm:mr-0">
             Daily Touch
           </Link>
-          <nav className="flex flex-1 flex-wrap gap-4 text-sm">
-            {NAV.map((item) => (
-              <Link key={item.href} href={item.href} className="hover:underline">
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <NavMenu />
           <span className="text-sm font-medium" aria-label="Coin balance">
             🪙 {profile.coins}
           </span>
