@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 460" width="320" height="460">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#1a0b3d"/><stop offset="0.5" stop-color="#0d0626"/><stop offset="1" stop-color="#050212"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="0.5" stop-color="#a855f7"/><stop offset="1" stop-color="#f43f5e"/></linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <rect width="320" height="460" rx="25" fill="url(#bg)"/>
+  <g stroke="#a855f7" stroke-opacity="0.18" stroke-width="1">
+    <path d="M0 320 H320 M0 350 H320 M0 385 H320 M0 425 H320"/>
+    <path d="M160 300 L20 460 M160 300 L90 460 M160 300 L230 460 M160 300 L300 460"/>
+  </g>
+  <rect x="5" y="5" width="310" height="450" rx="21" fill="none" stroke="url(#edge)" stroke-width="14" stroke-opacity="0.45" filter="url(#glow)"/>
+  <rect x="5" y="5" width="310" height="450" rx="21" fill="none" stroke="url(#edge)" stroke-width="8"/>
+  <rect x="15" y="15" width="290" height="430" rx="14" fill="none" stroke="#22d3ee" stroke-opacity="0.55" stroke-width="1.5"/>
+</svg>
