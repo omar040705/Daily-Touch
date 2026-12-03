@@ -7,6 +7,7 @@ import {
   computeCategoryRatings,
   computeOverall,
   computeStartingRatings,
+  computeStartingStars,
   recalcUserRatings,
 } from '@/lib/ratings';
 import type { OnboardingBody } from './schemas';
@@ -26,10 +27,11 @@ function uniqueViolation(err: unknown): string | null {
 
 const alreadyOnboarded = () => new ApiError(409, 'already_onboarded', 'You already have a profile');
 
-/** Creates the profile, its 40 attributes and 6 category ratings in one transaction. */
+/** Creates the profile (with its stars), 40 attributes and 6 category ratings in one transaction. */
 export async function onboard(userId: string, body: OnboardingBody): Promise<OnboardingResult> {
   const attrs = computeStartingRatings(body);
   const categories = computeCategoryRatings(attrs);
+  const stars = computeStartingStars(body);
 
   try {
     return await db.transaction(async (tx) => {
@@ -44,6 +46,8 @@ export async function onboard(userId: string, body: OnboardingBody): Promise<Onb
         username: body.username,
         position: body.position,
         coins: STARTING_COINS,
+        skillMoves: stars.skillMoves,
+        weakFoot: stars.weakFoot,
         overall: computeOverall(body.position, categories), // provisional; recalc sets the final one
       });
       await tx

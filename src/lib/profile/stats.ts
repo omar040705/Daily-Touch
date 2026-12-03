@@ -1,6 +1,6 @@
 // Pure shaping of rating rows into the API DTOs (no DB), so it can be unit-tested.
 import { ATTRIBUTES, CATEGORIES, type CategorySlug } from '@/lib/constants';
-import { xpToNext } from '@/lib/ratings';
+import { xpToNext } from '@/lib/ratings/math';
 
 export type CategoryRating = { id: number; slug: CategorySlug; name: string; rating: number };
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cardTier } from '@/components/player-card/tier';
 import { ATTRIBUTES, AVATAR_MAX_BYTES, CATEGORIES } from '@/lib/constants';
-import { PHOTO_ERRORS, avatarPath, checkPhoto, sniffImageType } from './photo';
+import { toCardStats } from './card-stats';
+import { PHOTO_ERRORS, avatarPath, checkPhoto, crestPath, sniffImageType } from './photo';
 import { toAttributeStats, toCategoryRatings } from './stats';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
@@ -121,5 +122,31 @@ describe('cardTier', () => {
     expect(cardTier(74)).toBe('silver');
     expect(cardTier(75)).toBe('gold');
     expect(cardTier(99)).toBe('gold');
+  });
+});
+
+describe('toCardStats', () => {
+  const categoryRows = CATEGORIES.map((c) => ({ categoryId: c.id, rating: c.id * 10 }));
+  const attributeRows = ATTRIBUTES.map((a) => ({ attributeId: a.id, rating: a.id + 40, xp: 0 }));
+  const stats = toAttributeStats(categoryRows, attributeRows);
+
+  it('shows Pace (mean of sprint speed and acceleration) instead of GK for outfield players', () => {
+    const card = toCardStats('striker', stats);
+    expect(card.map((s) => s.label)).toEqual(['PAC', 'SHO', 'TEC', 'MEN', 'DEF', 'PHY']);
+    // Sprint speed 41, acceleration 42 → 41.5 → 42.
+    expect(card[0]).toEqual({ key: 'pace', label: 'PAC', name: 'Pace', rating: 42 });
+    expect(card.find((s) => s.key === 'shooting')?.rating).toBe(30);
+  });
+
+  it('shows the six goalkeeping attributes for goalkeepers', () => {
+    const card = toCardStats('goalkeeper', stats);
+    expect(card.map((s) => s.label)).toEqual(['DIV', 'HAN', 'DIS', 'REF', 'RUS', 'AER']);
+    expect(card[0]).toEqual({ key: 'diving', label: 'DIV', name: 'Diving', rating: 75 });
+  });
+});
+
+describe('crestPath', () => {
+  it('is {userId}/crest.{ext}', () => {
+    expect(crestPath('abc', 'png')).toBe('abc/crest.png');
   });
 });

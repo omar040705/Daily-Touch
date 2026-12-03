@@ -11,7 +11,8 @@ This file is the source of truth for `src/db/schema.ts` (owned by **T0**). Any l
 ## Enums
 ```sql
 create type position_enum as enum
-  ('striker', 'winger', 'attacking_mid', 'central_mid', 'defensive_mid', 'fullback', 'center_back', 'goalkeeper');
+  ('striker', 'left_wing', 'right_wing', 'attacking_mid', 'central_mid', 'defensive_mid',
+   'left_wing_back', 'left_back', 'right_wing_back', 'right_back', 'center_back', 'goalkeeper');
 create type period_enum as enum ('daily', 'weekly');
 ```
 
@@ -63,6 +64,9 @@ One row per user, created at onboarding (T2). If there's no row, the user hasn't
 | overall | smallint | `check (overall between 1 and 99)` |
 | equipped_cosmetic_id | uuid? | **FK** → cosmetics.id `on delete set null`. The app checks it's owned (T7) |
 | photo_path | text? | object path in the private `avatars` bucket, e.g. `{userId}/avatar.webp` |
+| crest_path | text? | team crest in the private `avatars` bucket, e.g. `{userId}/crest.png` |
+| skill_moves | smallint | default 2, `check (skill_moves between 1 and 5)`. See [decisions.md](decisions.md#star-ratings) |
+| weak_foot | smallint | default 2, `check (weak_foot between 1 and 5)` |
 
 ### user_category_ratings
 Derived from `user_attributes` (round of the mean). Rewritten by `applyXp`/`recalcUserRatings` in the same transaction.
@@ -146,7 +150,8 @@ profiles *─0..1 cosmetics (equipped_cosmetic_id)
 
 ## Not stored, computed instead
 - **Active boosts**: computed from `matches` in the last 7 days (T6). There is no boosts table.
-- **Onboarding answers** (experience, frequency, level): only used to set starting ratings, then thrown away.
+- **Onboarding answers** (background and confidence questions): only used to set starting ratings and stars, then thrown away.
+- **Pace** on the card: the mean of Sprint Speed and Acceleration, computed when the card is drawn.
 
 ## Changes from the original diagram
 These are additions only. No columns were removed or renamed.
@@ -155,3 +160,4 @@ These are additions only. No columns were removed or renamed.
 - `unique` on `stat_categories.slug`, `attributes.slug`, `drills.name`, `cosmetics.name`, `profiles.username`
 - Defaults, `check` constraints, indexes and `on delete` behaviour as listed above
 - Enum values for `position_enum` and `period_enum`
+- Migration `0002_card_depth`: `position_enum` grew to 12 positions (`winger` renamed to `left_wing`, `fullback` to `left_back`, plus `right_wing`, `left_wing_back`, `right_wing_back`, `right_back`); new `profiles` columns `crest_path`, `skill_moves`, `weak_foot`

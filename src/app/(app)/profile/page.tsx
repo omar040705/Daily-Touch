@@ -11,10 +11,13 @@ import { getActiveBoosts } from '@/lib/boosts';
 import { APP_TIME_ZONE, CATEGORIES, POSITIONS } from '@/lib/constants';
 import { getDrillHistory } from '@/lib/drills/queries';
 import { categoryName, formatShortDate } from '@/lib/matches/rules';
-import { getAttributeStats, getProfileDto } from '@/lib/profile/queries';
+import { getAttributeStats, getProfileDto, toPlayerCard } from '@/lib/profile/queries';
 import { POSITION_WEIGHTS } from '@/lib/ratings/weights';
+import { starProgress } from '@/lib/stars/rules';
 import { AttributeDetails } from './attribute-details';
+import { CrestUploader } from './crest-uploader';
 import { PhotoUploader } from './photo-uploader';
+import { StarRatings } from './star-ratings';
 
 const when = new Intl.DateTimeFormat('en-US', {
   timeZone: APP_TIME_ZONE,
@@ -37,15 +40,21 @@ export default async function ProfilePage() {
 
   const { profile, categories } = dto;
   const positionLabel = POSITIONS.find((p) => p.value === profile.position)?.label;
+  const isKeeper = profile.position === 'goalkeeper';
   const weights = POSITION_WEIGHTS[profile.position];
   const maxWeight = Math.max(...Object.values(weights));
-  const breakdown = categories.map((c) => ({
+  // Outfield players don't see a goalkeeping rating anywhere on their card (it counts 0% anyway).
+  const shown = isKeeper ? categories : categories.filter((c) => c.slug !== 'goalkeeping');
+  const breakdown = shown.map((c) => ({
     ...c,
     label: CATEGORIES.find((x) => x.slug === c.slug)?.label ?? c.name,
     weight: weights[c.slug],
     contribution: weights[c.slug] * c.rating,
   }));
   const exact = breakdown.reduce((sum, c) => sum + c.contribution, 0);
+  const ratingsBySlug = new Map(
+    stats.categories.flatMap((c) => c.attributes.map((a) => [a.slug, a.rating] as const)),
+  );
 
   return (
     <div className="space-y-10">
@@ -53,11 +62,7 @@ export default async function ProfilePage() {
       <section className="flex flex-wrap items-stretch gap-6">
         <div className="flex flex-none items-center justify-center rounded-2xl border bg-[radial-gradient(90%_70%_at_50%_30%,#1e2530_0%,#11151a_70%)] px-8 py-7">
           <PlayerCard
-            username={profile.username}
-            position={profile.position}
-            overall={profile.overall}
-            photoUrl={profile.photoUrl}
-            categories={categories}
+            {...toPlayerCard(profile, stats)}
             frameUrl={profile.equippedCosmetic?.assetUrl ?? null}
             size="lg"
           />
@@ -76,6 +81,8 @@ export default async function ProfilePage() {
             {[
               ['Position', positionLabel],
               ['Overall', profile.overall],
+              ['Skill moves', `${profile.skillMoves}★`],
+              ['Weak foot', `${profile.weakFoot}★`],
               ['Coins', <Coins key="c" amount={profile.coins} />],
               ['Card frame', profile.equippedCosmetic?.name ?? 'Default'],
               [
@@ -92,7 +99,10 @@ export default async function ProfilePage() {
               </div>
             ))}
           </dl>
-          <PhotoUploader />
+          <div className="flex flex-wrap gap-x-6 gap-y-4">
+            <PhotoUploader />
+            <CrestUploader hasCrest={profile.crestUrl !== null} />
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 rounded-2xl border bg-card p-5">
@@ -165,6 +175,13 @@ export default async function ProfilePage() {
           </span>
         </section>
       ))}
+
+      <StarRatings
+        coins={profile.coins}
+        progress={(['skillMoves', 'weakFoot'] as const).map((kind) =>
+          starProgress(kind, profile[kind], ratingsBySlug),
+        )}
+      />
 
       {/* Attributes */}
       <section id="attributes" className="scroll-mt-6 space-y-4">

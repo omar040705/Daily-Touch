@@ -6,7 +6,8 @@
 // frame's file name (see ./variants.ts); a frame with no design yet shows its SVG as the art.
 import type { CSSProperties, JSX } from 'react';
 import { cn } from 'cn';
-import { CATEGORIES, POSITIONS, type CategorySlug, type Position } from '@/lib/constants';
+import { POSITIONS, type Position } from '@/lib/constants';
+import type { CardStat } from '@/lib/profile/card-stats';
 import { CardArt } from './art';
 import { POSITION_SHORT, cardTier } from './tier';
 import {
@@ -22,7 +23,12 @@ export type PlayerCardProps = {
   position: Position;
   overall: number;
   photoUrl: string | null;
-  categories: { slug: CategorySlug; name: string; rating: number }[];
+  /** The uploaded team crest; null shows the default emblem. */
+  crestUrl: string | null;
+  skillMoves: number; // 1–5 stars
+  weakFoot: number; // 1–5 stars
+  /** Six stats, left column then right (see toCardStats). */
+  stats: CardStat[];
   frameUrl: string | null; // equipped cosmetic asset URL; null = default card
   size?: 'sm' | 'md' | 'lg';
 };
@@ -34,9 +40,6 @@ const SCALE = { sm: 0.5625, md: 0.75, lg: 1 } as const;
 // The card outline: notched shoulders, a peak in the middle of the top and a pointed bottom.
 const OUTLINE =
   'M0 34 C14 34 26 26 32 14 L108 14 C118 14 124 0 130 0 C136 0 142 14 152 14 L228 14 C234 26 246 34 260 34 L260 338 C260 360 190 372 130 400 C70 372 0 360 0 338 Z';
-
-const LEFT: CategorySlug[] = ['physical', 'mental', 'shooting'];
-const RIGHT: CategorySlug[] = ['defending', 'technical', 'goalkeeping'];
 
 function resolveVariant(
   overall: number,
@@ -92,12 +95,11 @@ function Crest({ color }: { color: string }) {
 }
 
 export function PlayerCard(props: PlayerCardProps): JSX.Element {
-  const { username, position, overall, photoUrl, categories, frameUrl, size = 'md' } = props;
+  const { username, position, overall, photoUrl, crestUrl, skillMoves, weakFoot, stats } = props;
+  const { frameUrl, size = 'md' } = props;
   const { key, variant: v, known } = resolveVariant(overall, frameUrl);
   const scale = SCALE[size];
   const positionLabel = POSITIONS.find((p) => p.value === position)?.label ?? position;
-  const bySlug = new Map(categories.map((c) => [c.slug, c]));
-  const label = (slug: CategorySlug) => CATEGORIES.find((c) => c.slug === slug)?.label ?? slug;
   const edgeId = `dt-card-edge-${key}`;
 
   const numStyle: CSSProperties = {
@@ -106,38 +108,35 @@ export function PlayerCard(props: PlayerCardProps): JSX.Element {
     fontStyle: v.numStyle,
   };
 
-  const column = (slugs: CategorySlug[], left: boolean) =>
-    slugs.map((slug) => {
-      const c = bySlug.get(slug);
-      return (
-        <div
-          key={slug}
-          className={cn(
-            'flex items-baseline justify-center gap-[6px] leading-none',
-            left ? 'border-r pr-[12px]' : 'pl-[12px]',
-          )}
-          style={left ? { borderColor: v.line } : undefined}
-          title={c?.name}
+  const column = (items: CardStat[], left: boolean) =>
+    items.map((c) => (
+      <div
+        key={c.key}
+        className={cn(
+          'flex items-baseline justify-center gap-[6px] leading-none',
+          left ? 'border-r pr-[12px]' : 'pl-[12px]',
+        )}
+        style={left ? { borderColor: v.line } : undefined}
+        title={c.name}
+      >
+        <dt
+          className="order-last w-[30px] text-left text-[15px] leading-none font-semibold tracking-[0.04em]"
+          style={{ color: v.sub }}
         >
-          <dt
-            className="order-last w-[30px] text-left text-[15px] leading-none font-semibold tracking-[0.04em]"
-            style={{ color: v.sub }}
-          >
-            {label(slug)}
-          </dt>
-          <dd
-            className="m-0 w-[28px] text-right text-[21px] leading-none tabular-nums"
-            style={numStyle}
-          >
-            {c?.rating ?? '–'}
-          </dd>
-        </div>
-      );
-    });
+          {c.label}
+        </dt>
+        <dd
+          className="m-0 w-[28px] text-right text-[21px] leading-none tabular-nums"
+          style={numStyle}
+        >
+          {c.rating}
+        </dd>
+      </div>
+    ));
 
   return (
     <figure
-      aria-label={`${username}: ${overall} overall, ${positionLabel}`}
+      aria-label={`${username}: ${overall} overall, ${positionLabel}, ${skillMoves}-star skill moves, ${weakFoot}-star weak foot`}
       data-size={size}
       data-variant={key}
       className="relative m-0 shrink-0 select-none"
@@ -201,8 +200,31 @@ export function PlayerCard(props: PlayerCardProps): JSX.Element {
             <span className="text-[19px] font-bold tracking-[0.04em]" title={positionLabel}>
               {POSITION_SHORT[position]}
             </span>
-            <span className="my-[6px] h-px w-[30px]" style={{ background: v.line }} />
-            <Crest color={v.ink} />
+            <span className="my-[4px] h-px w-[30px]" style={{ background: v.line }} />
+            {crestUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed URL from Supabase Storage
+              <img
+                src={crestUrl}
+                alt="Team crest"
+                className="size-[28px] object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"
+              />
+            ) : (
+              <Crest color={v.ink} />
+            )}
+            <span
+              className="mt-[5px] text-[10.5px] leading-none font-bold tracking-[0.06em] whitespace-nowrap"
+              title={`Skill moves: ${skillMoves} stars`}
+            >
+              {skillMoves}
+              <span style={{ color: v.accent }}>★</span> SM
+            </span>
+            <span
+              className="mt-[2px] text-[10.5px] leading-none font-bold tracking-[0.06em] whitespace-nowrap"
+              title={`Weak foot: ${weakFoot} stars`}
+            >
+              {weakFoot}
+              <span style={{ color: v.accent }}>★</span> WF
+            </span>
           </div>
 
           {/* Name */}
@@ -216,10 +238,10 @@ export function PlayerCard(props: PlayerCardProps): JSX.Element {
             <span className="h-px w-[186px]" style={{ background: v.line }} />
           </div>
 
-          {/* Six categories, two columns */}
+          {/* Six stats, two columns */}
           <dl className="absolute top-[266px] right-[32px] left-[32px] m-0 grid grid-flow-col grid-cols-2 grid-rows-[repeat(3,24px)] gap-y-[3px]">
-            {column(LEFT, true)}
-            {column(RIGHT, false)}
+            {column(stats.slice(0, 3), true)}
+            {column(stats.slice(3, 6), false)}
           </dl>
 
           {v.tag && (

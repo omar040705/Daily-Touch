@@ -1,9 +1,9 @@
 import 'server-only';
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { cosmetics, profiles, userCategoryRatings, userCosmetics } from '@/db/schema';
-import { CATEGORIES } from '@/lib/constants';
-import { cosmeticPublicUrl, signedAvatarUrl } from '@/lib/storage';
+import { cosmetics, profiles, userCosmetics } from '@/db/schema';
+import { getPlayerCard } from '@/lib/profile/queries';
+import { cosmeticPublicUrl } from '@/lib/storage';
 import type { CardPreview, LockerRoomDto } from './types';
 
 /** The store: every cosmetic (cheapest first) with `owned`, plus coins and the equipped id. */
@@ -46,34 +46,5 @@ export async function getLockerRoom(userId: string): Promise<LockerRoomDto | nul
 
 /** The user's card data for the preview (without a frame), or null if not onboarded. */
 export async function getCardPreview(userId: string): Promise<CardPreview | null> {
-  const [[profile], ratings] = await Promise.all([
-    db
-      .select({
-        username: profiles.username,
-        position: profiles.position,
-        overall: profiles.overall,
-        photoPath: profiles.photoPath,
-      })
-      .from(profiles)
-      .where(eq(profiles.id, userId))
-      .limit(1),
-    db
-      .select({ categoryId: userCategoryRatings.categoryId, rating: userCategoryRatings.rating })
-      .from(userCategoryRatings)
-      .where(eq(userCategoryRatings.userId, userId)),
-  ]);
-  if (!profile) return null;
-
-  const byId = new Map(ratings.map((r) => [r.categoryId, r.rating]));
-  return {
-    username: profile.username,
-    position: profile.position,
-    overall: profile.overall,
-    photoUrl: await signedAvatarUrl(profile.photoPath),
-    categories: CATEGORIES.map((c) => ({
-      slug: c.slug,
-      name: c.name,
-      rating: byId.get(c.id) ?? 1,
-    })),
-  };
+  return getPlayerCard(userId);
 }

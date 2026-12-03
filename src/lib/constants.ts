@@ -63,14 +63,18 @@ export type CategorySlug = (typeof CATEGORIES)[number]['slug'];
 export type AttributeSlug = (typeof ATTRIBUTES)[number]['slug'];
 
 export const POSITIONS = [
-  { value: 'striker', label: 'Striker' },
-  { value: 'winger', label: 'Winger' },
-  { value: 'attacking_mid', label: 'Attacking Midfielder' },
-  { value: 'central_mid', label: 'Central Midfielder' },
-  { value: 'defensive_mid', label: 'Defensive Midfielder' },
-  { value: 'fullback', label: 'Fullback' },
-  { value: 'center_back', label: 'Center Back' },
-  { value: 'goalkeeper', label: 'Goalkeeper' },
+  { value: 'striker', label: 'Striker', short: 'ST' },
+  { value: 'left_wing', label: 'Left Winger', short: 'LW' },
+  { value: 'right_wing', label: 'Right Winger', short: 'RW' },
+  { value: 'attacking_mid', label: 'Attacking Midfielder', short: 'CAM' },
+  { value: 'central_mid', label: 'Central Midfielder', short: 'CM' },
+  { value: 'defensive_mid', label: 'Defensive Midfielder', short: 'CDM' },
+  { value: 'left_wing_back', label: 'Left Wing-Back', short: 'LWB' },
+  { value: 'left_back', label: 'Left Back', short: 'LB' },
+  { value: 'right_wing_back', label: 'Right Wing-Back', short: 'RWB' },
+  { value: 'right_back', label: 'Right Back', short: 'RB' },
+  { value: 'center_back', label: 'Center Back', short: 'CB' },
+  { value: 'goalkeeper', label: 'Goalkeeper', short: 'GK' },
 ] as const;
 
 export type Position = (typeof POSITIONS)[number]['value'];
@@ -83,3 +87,7 @@ export const MILESTONE_LIMIT = 3;
 export const MILESTONE_REWARD = { daily: 20, weekly: 75 } as const;
 export const STARTING_COINS = 0;
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Skill moves and weak foot are 1–5 stars (docs/decisions.md#star-ratings). */
+export const MIN_STARS = 1;
+export const MAX_STARS = 5;

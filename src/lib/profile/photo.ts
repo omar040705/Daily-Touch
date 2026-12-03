@@ -10,11 +10,18 @@ export const AVATAR_TYPES = {
 export type AvatarMimeType = keyof typeof AVATAR_TYPES;
 export type AvatarExtension = (typeof AVATAR_TYPES)[AvatarMimeType];
 
-export const PHOTO_ERRORS = {
-  missing: 'Choose a photo to upload.',
-  type: 'Photo must be a JPEG, PNG or WebP image.',
-  size: `Photo must be ${AVATAR_MAX_BYTES / (1024 * 1024)} MB or smaller.`,
-} as const;
+export type ImageErrors = { missing: string; type: string; size: string };
+
+function imageErrors(noun: string): ImageErrors {
+  return {
+    missing: `Choose a ${noun.toLowerCase()} to upload.`,
+    type: `${noun} must be a JPEG, PNG or WebP image.`,
+    size: `${noun} must be ${AVATAR_MAX_BYTES / (1024 * 1024)} MB or smaller.`,
+  };
+}
+
+export const PHOTO_ERRORS = imageErrors('Photo');
+export const CREST_ERRORS = imageErrors('Crest');
 
 export function isAvatarMimeType(type: string): type is AvatarMimeType {
   return Object.hasOwn(AVATAR_TYPES, type);
@@ -40,15 +47,27 @@ export function sniffImageType(bytes: Uint8Array): AvatarMimeType | null {
 export type PhotoCheck =
   { ok: true; mimeType: AvatarMimeType; ext: AvatarExtension } | { ok: false; message: string };
 
-/** Checks a declared type and size, plus (when given) the file's leading bytes. */
-export function checkPhoto(file: { type: string; size: number }, head?: Uint8Array): PhotoCheck {
-  if (file.size === 0) return { ok: false, message: PHOTO_ERRORS.missing };
-  if (!isAvatarMimeType(file.type)) return { ok: false, message: PHOTO_ERRORS.type };
-  if (file.size > AVATAR_MAX_BYTES) return { ok: false, message: PHOTO_ERRORS.size };
-  if (head && sniffImageType(head) !== file.type) return { ok: false, message: PHOTO_ERRORS.type };
+/**
+ * Checks a declared type and size, plus (when given) the file's leading bytes. Used for the
+ * player photo and the team crest; `errors` picks the wording.
+ */
+export function checkPhoto(
+  file: { type: string; size: number },
+  head?: Uint8Array,
+  errors: ImageErrors = PHOTO_ERRORS,
+): PhotoCheck {
+  if (file.size === 0) return { ok: false, message: errors.missing };
+  if (!isAvatarMimeType(file.type)) return { ok: false, message: errors.type };
+  if (file.size > AVATAR_MAX_BYTES) return { ok: false, message: errors.size };
+  if (head && sniffImageType(head) !== file.type) return { ok: false, message: errors.type };
   return { ok: true, mimeType: file.type, ext: AVATAR_TYPES[file.type] };
 }
 
 export function avatarPath(userId: string, ext: AvatarExtension): string {
   return `${userId}/avatar.${ext}`;
+}
+
+/** The team crest lives next to the avatar in the private avatars bucket. */
+export function crestPath(userId: string, ext: AvatarExtension): string {
+  return `${userId}/crest.${ext}`;
 }

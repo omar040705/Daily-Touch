@@ -4,9 +4,11 @@ import {
   computeCategoryRatings,
   computeOverall,
   computeStartingRatings,
+  computeStartingStars,
   levelUp,
   xpToNext,
 } from './math';
+import { QUESTIONS, questionsFor, type Answers, type Confidence } from './questionnaire';
 import type { OnboardingInput } from './types';
 import { POSITION_WEIGHTS } from './weights';
 
@@ -35,6 +37,17 @@ function startingByCategory(input: OnboardingInput): Cats {
 
 const LOWEST = { experience: 'lt1', frequency: '0to1', level: 'recreational' } as const;
 const HIGHEST = { experience: '5plus', frequency: '4plus', level: 'academy' } as const;
+
+/** Every question answered with the same confidence. */
+const all = (c: Confidence): Answers =>
+  Object.fromEntries(QUESTIONS.map((q) => [q.id, c])) as Answers;
+
+const NEUTRAL = { answers: {}, skillMoves: 2, weakFoot: 2 } as const;
+
+const ratingOf = (input: OnboardingInput, slug: string) => {
+  const id = ATTRIBUTES.find((a) => a.slug === slug)!.id;
+  return computeStartingRatings(input).find((r) => r.attributeId === id)!.rating;
+};
 
 describe('xpToNext', () => {
   it.each([
@@ -81,59 +94,106 @@ describe('levelUp', () => {
   });
 });
 
+describe('questionnaire', () => {
+  it('covers every attribute with exactly one question', () => {
+    const covered = QUESTIONS.flatMap((q) => q.attributes);
+    expect([...covered].sort()).toEqual(ATTRIBUTES.map((a) => a.slug).sort());
+  });
+
+  it('asks goalkeeping questions only to goalkeepers', () => {
+    const gk = questionsFor('goalkeeper').map((q) => q.id);
+    const st = questionsFor('striker').map((q) => q.id);
+    expect(gk).toContain('shot_stopping');
+    expect(gk).not.toContain('finishing');
+    expect(st).toContain('finishing');
+    expect(st).not.toContain('shot_stopping');
+  });
+
+  it('only gives goalkeeping attributes to goalkeeper questions', () => {
+    const gkSlugs = ATTRIBUTES.filter((a) => a.categoryId === CAT.goalkeeping).map((a) => a.slug);
+    for (const q of QUESTIONS) {
+      const isGk = q.attributes.some((a) => (gkSlugs as string[]).includes(a));
+      expect(isGk).toBe(q.audience === 'goalkeeper');
+    }
+  });
+});
+
 describe('computeStartingRatings', () => {
   it('returns all 40 attributes in id order', () => {
-    const result = computeStartingRatings({ position: 'striker', ...LOWEST });
+    const result = computeStartingRatings({ position: 'striker', ...LOWEST, ...NEUTRAL });
     expect(result.map((r) => r.attributeId)).toEqual(ATTRIBUTES.map((a) => a.id));
   });
 
-  it('lowest inputs, striker: base 40 with the ±5 adjustment', () => {
-    expect(startingByCategory({ position: 'striker', ...LOWEST })).toEqual({
-      physical: 40, // .20 → 0
-      mental: 40, // .20 → 0
-      shooting: 45, // .35 → +5
-      defending: 35, // 0 → −5
-      technical: 45, // .25 → +5 (the boundary counts)
-      goalkeeping: 30, // outfield exception
+  it('neutral answers, lowest background, striker: base 35 plus the striker modifiers', () => {
+    expect(startingByCategory({ position: 'striker', ...LOWEST, ...NEUTRAL })).toEqual({
+      physical: 35,
+      mental: 35,
+      shooting: 39, // +4
+      defending: 30, // −8 → 27, raised to the 30 floor
+      technical: 35,
+      goalkeeping: 30, // outfield
     });
   });
 
-  it('highest inputs, center back: base 73 with the ±5 adjustment', () => {
-    expect(startingByCategory({ position: 'center_back', ...HIGHEST })).toEqual({
-      physical: 78, // .25 → +5
-      mental: 73, // .20 → 0
-      shooting: 68, // 0 → −5
-      defending: 78, // .45 → +5
-      technical: 73, // .10 → 0
-      goalkeeping: 30, // outfield exception
+  it("raises only the question's own attributes, more for a more confident answer", () => {
+    const at = (c: Confidence) => ({
+      position: 'striker' as const,
+      ...LOWEST,
+      ...NEUTRAL,
+      answers: { finishing: c },
     });
+    const finishing = ([1, 2, 3, 4, 5] as const).map((c) => ratingOf(at(c), 'finishing'));
+    expect(finishing).toEqual([33, 39, 46, 53, 61]); // 35 + bonus + 4
+    expect(ratingOf(at(5), 'volleys')).toBe(61);
+    expect(ratingOf(at(5), 'long_shots')).toBe(39); // a different question
   });
 
-  it('adds each input bonus', () => {
-    // 40 + 4 + 3 + 5 = 52; central mid mental .30 → +5.
+  it('adds each background bonus', () => {
+    // 35 + 3 + 2 + 4 = 44; central mid gets +2 mental, 0 shooting.
     const input = {
       position: 'central_mid',
       experience: '1to3',
       frequency: '2to3',
       level: 'school',
+      ...NEUTRAL,
     } as const;
-    expect(startingByCategory(input).mental).toBe(57);
-    expect(startingByCategory(input).shooting).toBe(52); // .05 → 0
+    expect(startingByCategory(input).mental).toBe(46);
+    expect(startingByCategory(input).shooting).toBe(44);
   });
 
-  it('keeps every starting rating within 30–80 for every input combination', () => {
+  it('lets a standout strength reach the 85 ceiling', () => {
+    const input = {
+      position: 'center_back',
+      ...HIGHEST,
+      answers: { ...all(1), reading: 5, tackling: 5 },
+      skillMoves: 1,
+      weakFoot: 1,
+    } as const;
+    // 60 + 22 + 5 = 87 → 85
+    expect(startingByCategory(input).defending).toBe(85);
+  });
+
+  it('keeps attributes within 30–85 and the overall at or below 80, for every input', () => {
     for (const { value: position } of POSITIONS) {
       for (const experience of ['lt1', '1to3', '3to5', '5plus'] as const) {
         for (const frequency of ['0to1', '2to3', '4plus'] as const) {
           for (const level of ['recreational', 'school', 'club', 'academy'] as const) {
-            for (const { rating } of computeStartingRatings({
-              position,
-              experience,
-              frequency,
-              level,
-            })) {
-              expect(rating).toBeGreaterThanOrEqual(30);
-              expect(rating).toBeLessThanOrEqual(80);
+            for (const c of [1, 2, 3, 4, 5] as const) {
+              const attrs = computeStartingRatings({
+                position,
+                experience,
+                frequency,
+                level,
+                answers: all(c),
+                skillMoves: c,
+                weakFoot: c,
+              });
+              for (const { rating } of attrs) {
+                expect(rating).toBeGreaterThanOrEqual(30);
+                expect(rating).toBeLessThanOrEqual(85);
+              }
+              const overall = computeOverall(position, computeCategoryRatings(attrs));
+              expect(overall).toBeLessThanOrEqual(80);
             }
           }
         }
@@ -141,20 +201,67 @@ describe('computeStartingRatings', () => {
     }
   });
 
-  it('starts every outfield player at 30 in goalkeeping, whatever the inputs', () => {
+  it('caps an all-standout player at an overall of about 80', () => {
+    const input = {
+      position: 'striker',
+      ...HIGHEST,
+      answers: all(5),
+      skillMoves: 5,
+      weakFoot: 5,
+    } as const;
+    const overall = computeOverall(
+      'striker',
+      computeCategoryRatings(computeStartingRatings(input)),
+    );
+    expect(overall).toBeGreaterThanOrEqual(79);
+    expect(overall).toBeLessThanOrEqual(80);
+  });
+
+  it('starts every outfield player at 30 in goalkeeping, whatever the answers', () => {
     for (const { value: position } of POSITIONS.filter((p) => p.value !== 'goalkeeper')) {
-      expect(startingByCategory({ position, ...HIGHEST }).goalkeeping).toBe(30);
+      const input = { position, ...HIGHEST, answers: all(5), skillMoves: 5, weakFoot: 5 } as const;
+      expect(startingByCategory(input).goalkeeping).toBe(30);
     }
   });
 
-  it('starts a goalkeeper at base + 5 in goalkeeping', () => {
-    expect(startingByCategory({ position: 'goalkeeper', ...LOWEST }).goalkeeping).toBe(45);
-    expect(startingByCategory({ position: 'goalkeeper', ...HIGHEST }).goalkeeping).toBe(78);
+  it("ignores answers to questions a goalkeeper isn't asked", () => {
+    const base = { position: 'goalkeeper', ...LOWEST, ...NEUTRAL } as const;
+    expect(ratingOf({ ...base, answers: { finishing: 5 } }, 'finishing')).toBe(
+      ratingOf(base, 'finishing'),
+    );
   });
 
-  it('gives a striker higher Shooting than Defending at the same inputs', () => {
-    const s = startingByCategory({ position: 'striker', ...HIGHEST });
-    expect(s.shooting).toBeGreaterThan(s.defending);
+  it('scores a goalkeeper on the goalkeeping questions', () => {
+    const input = {
+      position: 'goalkeeper',
+      ...LOWEST,
+      ...NEUTRAL,
+      answers: { shot_stopping: 5 },
+    } as const;
+    expect(ratingOf(input, 'diving')).toBe(35 + 22 + 4);
+    expect(ratingOf(input, 'handling')).toBe(35 + 4);
+  });
+
+  it('nudges strikers toward shooting and center backs toward defending', () => {
+    const st = startingByCategory({ position: 'striker', ...HIGHEST, ...NEUTRAL });
+    const cb = startingByCategory({ position: 'center_back', ...HIGHEST, ...NEUTRAL });
+    expect(st.shooting).toBeGreaterThan(st.defending);
+    expect(cb.defending).toBeGreaterThan(cb.shooting);
+    expect(st.shooting).toBeGreaterThan(cb.shooting);
+    expect(cb.defending).toBeGreaterThan(st.defending);
+  });
+});
+
+describe('computeStartingStars', () => {
+  it('maps confidence to 1–4 stars; 5 stars must be earned', () => {
+    expect(computeStartingStars({ skillMoves: 1, weakFoot: 2 })).toEqual({
+      skillMoves: 1,
+      weakFoot: 2,
+    });
+    expect(computeStartingStars({ skillMoves: 4, weakFoot: 5 })).toEqual({
+      skillMoves: 3,
+      weakFoot: 4,
+    });
   });
 });
 
@@ -268,9 +375,9 @@ describe('computeOverall', () => {
       technical: n,
       goalkeeping: n,
     });
-    expect(computeOverall('winger', cats(all(99)))).toBe(99);
-    expect(computeOverall('winger', cats(all(1)))).toBe(1);
-    expect(computeOverall('winger', cats(all(0)))).toBe(1);
+    expect(computeOverall('left_wing', cats(all(99)))).toBe(99);
+    expect(computeOverall('left_wing', cats(all(1)))).toBe(1);
+    expect(computeOverall('left_wing', cats(all(0)))).toBe(1);
   });
 
   it('throws when a weighted category is missing', () => {
@@ -279,7 +386,7 @@ describe('computeOverall', () => {
 
   it('works for every position with the starting ratings', () => {
     for (const { value } of POSITIONS) {
-      const attrs = computeStartingRatings({ position: value as Position, ...LOWEST });
+      const attrs = computeStartingRatings({ position: value as Position, ...LOWEST, ...NEUTRAL });
       const overall = computeOverall(value, computeCategoryRatings(attrs));
       expect(overall).toBeGreaterThanOrEqual(1);
       expect(overall).toBeLessThanOrEqual(99);

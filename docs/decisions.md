@@ -27,22 +27,28 @@ The ids are **fixed** and seeded by T0 from `src/lib/constants.ts` (`CATEGORIES`
 | 5 | `technical` | Technical | TEC | 27 `ball_control` Ball Control · 28 `dribbling` Dribbling · 29 `short_passing` Short Passing · 30 `long_passing` Long Passing · 31 `crossing` Crossing · 32 `free_kick_accuracy` Free Kick Accuracy · 33 `heading_accuracy` Heading Accuracy · 34 `curve` Curve |
 | 6 | `goalkeeping` | Goalkeeping | GK | 35 `diving` Diving · 36 `handling` Handling · 37 `reflexes` Reflexes · 38 `rush_out` Rush Out · 39 `aerial_reach` Aerial Reach · 40 `distribution` Distribution |
 
-- Every user has all 40 attributes, and every card shows all six categories, whatever the position. An outfield player's GK rating is low but still shown, and they can train it.
+- Every user has all 40 attributes, whatever the position. Outfield players can still train goalkeeping, but it isn't shown on their card (see [The player card](#the-player-card)).
 - Categories have different numbers of attributes (5 to 8). A category's rating is the plain mean of its attributes, so a 5-attribute category moves faster per drill than an 8-attribute one.
 
 ## Positions
-`position_enum`, with labels from `POSITIONS` in `src/lib/constants.ts`:
+`position_enum`, with labels and card codes from `POSITIONS` in `src/lib/constants.ts`:
 
-| value | label |
-| --- | --- |
-| `striker` | Striker |
-| `winger` | Winger |
-| `attacking_mid` | Attacking Midfielder |
-| `central_mid` | Central Midfielder |
-| `defensive_mid` | Defensive Midfielder |
-| `fullback` | Fullback |
-| `center_back` | Center Back |
-| `goalkeeper` | Goalkeeper |
+| value | label | card |
+| --- | --- | --- |
+| `striker` | Striker | ST |
+| `left_wing` | Left Winger | LW |
+| `right_wing` | Right Winger | RW |
+| `attacking_mid` | Attacking Midfielder | CAM |
+| `central_mid` | Central Midfielder | CM |
+| `defensive_mid` | Defensive Midfielder | CDM |
+| `left_wing_back` | Left Wing-Back | LWB |
+| `left_back` | Left Back | LB |
+| `right_wing_back` | Right Wing-Back | RWB |
+| `right_back` | Right Back | RB |
+| `center_back` | Center Back | CB |
+| `goalkeeper` | Goalkeeper | GK |
+
+Migration `0002_card_depth` renamed the old `winger` to `left_wing` and `fullback` to `left_back`, so existing profiles keep a valid position.
 
 ## Ratings
 Implemented in `src/lib/ratings` (T2).
@@ -57,17 +63,18 @@ Each row adds up to 1.0. Stored as `POSITION_WEIGHTS` in `src/lib/ratings/weight
 | position | physical | mental | shooting | defending | technical | goalkeeping |
 | --- | --- | --- | --- | --- | --- | --- |
 | striker | .20 | .20 | .35 | .00 | .25 | .00 |
-| winger | .30 | .15 | .20 | .00 | .35 | .00 |
+| left_wing, right_wing | .30 | .15 | .20 | .00 | .35 | .00 |
 | attacking_mid | .10 | .30 | .20 | .00 | .40 | .00 |
 | central_mid | .15 | .30 | .05 | .15 | .35 | .00 |
 | defensive_mid | .20 | .25 | .00 | .35 | .20 | .00 |
-| fullback | .25 | .15 | .00 | .30 | .30 | .00 |
+| left_wing_back, right_wing_back | .30 | .15 | .05 | .20 | .30 | .00 |
+| left_back, right_back | .25 | .15 | .00 | .30 | .30 | .00 |
 | center_back | .25 | .20 | .00 | .45 | .10 | .00 |
 | goalkeeper | .10 | .20 | .00 | .00 | .10 | .60 |
 
 **The overall depends on position.** The same six category ratings give different overalls for different positions:
 - **Goalkeeping** counts **only for goalkeepers** (weight 0 for every outfield position), so an outfield player's GK rating never affects their overall.
-- **Defenders** are mostly rated on **Defending**: 45% for center backs and 30% for fullbacks, and 0% Shooting for both.
+- **Defenders** are mostly rated on **Defending**: 45% for center backs and 30% for full backs, and 0% Shooting for both. Wing-backs trade some Defending (20%) for Physical and a little Shooting.
 - **Defensive midfielders** lean on Defending (35%) and Mental (25%).
 - **Attacking positions** have 0% Defending. Strikers lean on Shooting (35%), wingers and attacking mids on Technical (35–40%).
 - **Goalkeepers** are rated on Goalkeeping (60%), then Mental (20%). Shooting and Defending count 0%.
@@ -82,20 +89,70 @@ Unit tests in T2 must check this. For example, raising a striker's Defending rat
 - After any change to an attribute, recalculate its category rating and the overall, in the same transaction.
 
 ## Onboarding → starting ratings
-Implemented in `computeStartingRatings` (T2). The inputs are app-level enums only; they aren't stored. The team decided to keep onboarding simple: there's no per-category self-assessment, and starting ratings depend only on position and these three answers.
+Implemented in `computeStartingRatings` and `computeStartingStars` (`src/lib/ratings/math.ts`); the questions live in `src/lib/ratings/questionnaire.ts`. The answers aren't stored.
 
+### Background → base
 | input | values → bonus |
 | --- | --- |
-| `experience` (years playing) | `lt1` +0 · `1to3` +4 · `3to5` +8 · `5plus` +12 |
-| `frequency` (sessions per week) | `0to1` +0 · `2to3` +3 · `4plus` +6 |
-| `level` | `recreational` +0 · `school` +5 · `club` +10 · `academy` +15 |
+| `experience` (years playing) | `lt1` +0 · `1to3` +3 · `3to5` +6 · `5plus` +9 |
+| `frequency` (sessions per week) | `0to1` +0 · `2to3` +2 · `4plus` +4 |
+| `level` | `recreational` +0 · `school` +4 · `club` +8 · `academy` +12 |
 
-- `base = 40 + experience + frequency + level` (range 40–73)
-- Position adjustment for each category: **+5** if the position's weight for that category is **≥ .25**, **−5** if it is **0**, otherwise 0
-- Every attribute in a category starts at `clamp(base + adjustment, 30, 80)`, with `xp = 0`
-- **Exception:** for outfield positions, every goalkeeping attribute starts at **30**, whatever the inputs. Outfield players don't train as keepers, and starting them at 60+ in Diving would look wrong.
-- The category ratings and overall come from those values using the formulas above
-- New profiles start with **0 coins** and no cosmetic equipped
+`base = 35 + experience + frequency + level` (range 35–60).
+
+### Confidence questions
+Every attribute belongs to **exactly one** question (e.g. *pace* → Sprint Speed + Acceleration, *reading the game* → Interceptions, Marking, Defensive Awareness). Each question is answered on a five-step confidence scale, and the more confident the answer, the more points its attributes get:
+
+| answer | Not yet | Getting there | Solid | Strong | Standout |
+| --- | --- | --- | --- | --- | --- |
+| bonus | −6 | 0 | +7 | +14 | +22 |
+
+- Goalkeepers aren't asked the attacking and outfield-defending questions (finishing, crossing, tackling, …), and only goalkeepers are asked the four goalkeeping questions. A question that isn't asked counts as "Getting there" (0).
+
+### Position modifiers
+Added to every attribute in a category (`POSITION_MODIFIERS` in `src/lib/ratings/weights.ts`):
+
+| position | physical | mental | shooting | defending | technical | goalkeeping |
+| --- | --- | --- | --- | --- | --- | --- |
+| ST | | | +4 | −8 | | |
+| LW, RW | +2 | | +2 | −6 | +3 | |
+| CAM | | +2 | | −6 | +4 | |
+| CM | | +2 | | | +2 | |
+| CDM | | +2 | −4 | +4 | | |
+| LWB, RWB | +3 | | −5 | +1 | +2 | |
+| LB, RB | +2 | | −6 | +3 | | |
+| CB | +2 | | −8 | +5 | −2 | |
+| GK | | | −10 | −6 | −3 | +4 |
+
+### Result
+- Each attribute starts at `clamp(base + confidence bonus + position modifier, 30, 85)`, with `xp = 0`. **85 is the starting attribute ceiling**, so a real strength stands out.
+- **Exception:** for outfield positions every goalkeeping attribute starts at **30**.
+- **Starting overall ceiling: 80.** If the overall would be higher, every attribute that counts toward it (weight > 0) is lowered by one point at a time until it's 80 or less, which keeps the shape of the player's strengths.
+- The category ratings and overall come from those values using the formulas above.
+- New profiles start with **0 coins** and no cosmetic equipped.
+- The onboarding form shows a live preview of the starting card before it's created.
+
+## The player card
+Implemented in `toCardStats` (`src/lib/profile/card-stats.ts`) and `<PlayerCard>`.
+
+- **Outfield players:** PAC · SHO · TEC on the left, MEN · DEF · PHY on the right. **Pace** = `round(mean(Sprint Speed, Acceleration))`; it replaces the Goalkeeping category, which outfield players never see on the card or in the overall breakdown. Pace is display-only: the overall still uses the six categories and their weights.
+- **Goalkeepers:** their six goalkeeping attributes instead of categories: DIV (Diving) · HAN (Handling) · DIS (Distribution) on the left, REF (Reflexes) · RUS (Rush Out) · AER (Aerial Reach) on the right.
+- Under the position the card shows the **team crest** (or the default emblem) and the **skill moves** and **weak foot** stars.
+
+## Star ratings
+Skill moves and weak foot are **1–5 stars** (`profiles.skill_moves`, `profiles.weak_foot`). Rules in `src/lib/stars/rules.ts`.
+
+- **Start:** from the two star questions at onboarding: Not yet 1★, Getting there 2★, Solid 2★, Strong 3★, Standout 4★. **5★ can only be earned.**
+- **Upgrading** (`POST /api/profile/stars`): the next star unlocks when the *rounded-down* average of its attributes reaches the target, and then costs coins.
+  - Skill moves: Dribbling, Ball Control, Agility, Balance
+  - Weak foot: Short Passing, Long Passing, Finishing, Shot Power, Crossing
+
+| next star | 2★ | 3★ | 4★ | 5★ |
+| --- | --- | --- | --- | --- |
+| attribute average | 50 | 60 | 70 | 80 |
+| cost (coins) | 100 | 250 | 500 | 1,000 |
+
+- One star at a time, in a transaction that locks the profile and pays with `adjustCoins`. Stars never go down.
 
 ## Drills
 - `points`: 10 easy, 20 medium, 35 hard. `coin_reward`: 5 easy, 10 medium, 15 hard.
@@ -138,7 +195,7 @@ Examples:
 
 ## Coins
 - All balance changes go through `adjustCoins(tx, userId, delta)` in `src/lib/coins.ts` (T0). It runs one atomic `UPDATE profiles SET coins = coins + delta WHERE id = $1 AND coins + delta >= 0 RETURNING coins`. If no row comes back, it throws `ApiError(409, 'insufficient_coins')`.
-- Sources: drill completion (`coin_reward`) and milestone claim. Sink: cosmetic purchase.
+- Sources: drill completion (`coin_reward`) and milestone claim. Sinks: cosmetic purchase and star upgrades.
 
 ## Milestones
 Milestones are self-reported: the user types a goal and ticks it off. **The team decided to keep it this way for now.** The schema has no target or reward columns, so these rules limit farming:
@@ -163,10 +220,10 @@ Milestones are self-reported: the user types a goal and ticks it off. **The team
 ## Storage
 | bucket | public | path | written by |
 | --- | --- | --- | --- |
-| `avatars` | no | `{userId}/avatar.{ext}` (overwrite with upsert) | T3, server-side with the service-role key |
+| `avatars` | no | `{userId}/avatar.{ext}` and `{userId}/crest.{ext}` (overwrite with upsert) | server-side with the service-role key |
 | `cosmetics` | yes | `frames/{slug}.svg` | T7 seed |
 
-- Avatars: jpeg, png or webp, **≤ 2 MB**. Read through a signed URL valid for 1 hour.
+- Avatars and team crests: jpeg, png or webp, **≤ 2 MB**. Read through a signed URL valid for 1 hour.
 - Cosmetics: read through their public URL.
 
 ## Auth
