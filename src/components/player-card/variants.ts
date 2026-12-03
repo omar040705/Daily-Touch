@@ -201,7 +201,7 @@ export const FRAME_VARIANTS: Record<string, CardVariant> = {
     tagFg: '#ead59c',
   }),
 
-  // Special cards from the design canvas, ready for when they're added to the catalog.
+  // Special cards from the design canvas (sold in the Locker Room, see src/db/seed/cosmetics.ts).
   'future-star': v({
     motif: 'streaks',
     bg: 'linear-gradient(170deg,#7a1e8e 0%,#3a0d5a 50%,#14052a 100%)',

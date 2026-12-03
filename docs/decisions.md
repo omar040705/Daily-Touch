@@ -212,7 +212,7 @@ Milestones are self-reported: the user types a goal and ticks it off. **The team
 
 ## Cosmetics
 - Cosmetics are card frames. Each asset is an SVG in the public `cosmetics` bucket at `asset_path`. Equipping one puts that frame around the player card.
-- Catalog (seeded by T7), prices confirmed by the team: Silver 100, Gold 250, Neon 400, Inform Black 500, Hero 750, Icon 1500 (3,500 in total). "Default" means `equipped_cosmetic_id = null`, which shows the base card.
+- Catalog: 19 frames, 3,500 coins in total. T7 seeded the first six; the 13 special designs from the UI revamp were added later, and every price was rebalanced to keep the same total: Silver 40, Gold 80, Breakthrough 100, 7-Day Streak 110, Neon 120, Future Star 130, Matchday MVP 140, Flashback 150, Inform Black 160, Sunday '94 170, Night Session 180, Winter 190, Floodlights 200, Milestone 220, Hero 240, Month's Best 260, Road to 99 300, Icon 340, Prism 370. Each frame's look is defined in `src/components/player-card/variants.ts`, keyed by its slug. "Default" means `equipped_cosmetic_id = null`, which shows the base card.
 - Target pace: from drills alone (about 280 coins a week), a new frame every week or two, and the whole shop in about a semester. Keep roughly this pace when you add items or change rewards.
 - To add a frame later: add one entry to `COSMETICS` in `src/db/seed/cosmetics.ts` and its SVG, then run the seed and the asset upload. No code changes.
 - A cosmetic can only be bought once. Users can only equip items they own. Unequipping sets the column to `null`.
