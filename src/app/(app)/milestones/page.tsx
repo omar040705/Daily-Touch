@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { PageHeader } from '@/components/page-header';
 import { requireUser } from '@/lib/api';
 import { MILESTONE_LIMIT } from '@/lib/constants';
 import { addDays, today as appToday } from '@/lib/dates';
@@ -23,13 +24,11 @@ export default async function MilestonesPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Milestones</h1>
-        <p className="mt-1 text-muted-foreground">
-          Set up to {MILESTONE_LIMIT} goals for today and {MILESTONE_LIMIT} for this week. Tick one
-          off when you&apos;ve done it to claim its coins.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Milestones"
+        title="Set it. Hit it."
+        description={`Set up to ${MILESTONE_LIMIT} goals for today and ${MILESTONE_LIMIT} for this week. Tick one off when you've done it to claim its coins.`}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <MilestoneSection

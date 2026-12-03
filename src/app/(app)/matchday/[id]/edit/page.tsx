@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PageHeader } from '@/components/page-header';
 import { notFound } from 'next/navigation';
 import { uuidParam } from '@/lib/api/validation';
 import { today } from '@/lib/dates';
@@ -15,10 +15,11 @@ export default async function EditMatchPage(props: PageProps<'/matchday/[id]/edi
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Link href={`/matchday/${id}`} className="text-sm text-muted-foreground hover:underline">
-        ← Back to match
-      </Link>
-      <h1 className="text-3xl font-bold tracking-tight">Edit match</h1>
+      <PageHeader
+        back={{ href: `/matchday/${id}`, label: 'Back to match' }}
+        eyebrow="Matchday"
+        title="Edit match"
+      />
       <MatchForm today={today()} isGoalkeeper={position === 'goalkeeper'} match={match} />
     </div>
   );

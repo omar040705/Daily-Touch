@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { PageHeader } from '@/components/page-header';
 import { requireUser } from '@/lib/api';
 import { getCardPreview, getLockerRoom } from '@/lib/cosmetics/queries';
 import { LockerRoom } from './locker-room';
@@ -10,13 +11,12 @@ export default async function LockerRoomPage() {
   if (!store || !preview) redirect('/onboarding');
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Locker Room</h1>
-        <p className="mt-1 text-muted-foreground">
-          Spend the coins you earn on card frames. Click any frame to try it on your card first.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Locker Room"
+        title="Dress the card."
+        description="Spend the coins you earn on card designs. Click any design to try it on your card first."
+      />
       <LockerRoom
         preview={preview}
         coins={store.coins}

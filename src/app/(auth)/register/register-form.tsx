@@ -50,7 +50,9 @@ export function RegisterForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">Create your account</CardTitle>
+        <CardTitle className="font-display text-3xl font-extrabold uppercase">
+          Create your account
+        </CardTitle>
         <CardDescription>Get your player card and start levelling up.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -83,7 +85,7 @@ export function RegisterForm() {
             onChange={setConfirmPassword}
             error={fieldErrors.confirmPassword?.[0]}
           />
-          <Button type="submit" disabled={pending} className="w-full">
+          <Button type="submit" disabled={pending} className="h-10 w-full font-bold">
             {pending ? 'Creating account…' : 'Register'}
           </Button>
           <div className="flex justify-between text-sm text-muted-foreground">

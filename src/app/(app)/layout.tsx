@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { Coins } from '@/components/coins';
+import { Wordmark } from '@/components/wordmark';
 import { db } from '@/db';
 import { profiles } from '@/db/schema';
 import { createClient } from '@/lib/supabase/server';
 import { LogoutButton } from './logout-button';
-import { NavMenu } from './nav-menu';
+import { NavLinks } from './nav-links';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -22,19 +23,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <Link href="/profile" className="mr-auto font-bold sm:mr-0">
-            Daily Touch
-          </Link>
-          <NavMenu />
-          <span className="text-sm font-medium" aria-label="Coin balance">
-            🪙 {profile.coins}
-          </span>
-          <LogoutButton />
+      <header className="border-b bg-sidebar">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
+          <Wordmark href="/profile" />
+          <NavLinks />
+          <div className="flex items-center gap-2">
+            <span
+              className="rounded-full border border-input px-3.5 py-1.5 text-sm"
+              title="Coin balance"
+            >
+              <Coins amount={profile.coins} />
+            </span>
+            <LogoutButton />
+          </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
     </div>
   );
 }

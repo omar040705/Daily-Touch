@@ -50,7 +50,7 @@ export function HistoryList({
     return (
       <p className="text-muted-foreground">
         No drills completed yet.{' '}
-        <Link href="/training" className="underline">
+        <Link href="/training" className="text-primary hover:underline">
           Find one to start with
         </Link>
         .
@@ -60,11 +60,11 @@ export function HistoryList({
 
   return (
     <div className="space-y-4">
-      <ul className="divide-y rounded-xl ring-1 ring-foreground/10">
+      <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
         {items.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <div>
-              <Link href={`/training/${c.drill.id}`} className="font-medium hover:underline">
+              <Link href={`/training/${c.drill.id}`} className="font-semibold hover:text-primary">
                 {c.drill.name}
               </Link>
               <p className="text-sm text-muted-foreground">{c.attribute.name}</p>
