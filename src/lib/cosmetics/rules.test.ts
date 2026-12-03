@@ -52,14 +52,27 @@ describe('schemas', () => {
 });
 
 describe('cosmetic catalog (src/db/seed/cosmetics.ts)', () => {
-  it('has the six frames at the prices in decisions.md', () => {
+  it('has the nineteen frames at the prices in decisions.md', () => {
     expect(Object.fromEntries(COSMETICS.map((c) => [c.name, c.priceCoins]))).toEqual({
-      Silver: 100,
-      Gold: 250,
-      Neon: 400,
-      'Inform Black': 500,
-      Hero: 750,
-      Icon: 1500,
+      Silver: 40,
+      Gold: 80,
+      Breakthrough: 100,
+      '7-Day Streak': 110,
+      Neon: 120,
+      'Future Star': 130,
+      'Matchday MVP': 140,
+      Flashback: 150,
+      'Inform Black': 160,
+      "Sunday '94": 170,
+      'Night Session': 180,
+      Winter: 190,
+      Floodlights: 200,
+      Milestone: 220,
+      Hero: 240,
+      "Month's Best": 260,
+      'Road to 99': 300,
+      Icon: 340,
+      Prism: 370,
     });
     expect(COSMETICS.reduce((sum, c) => sum + c.priceCoins, 0)).toBe(3500);
   });
