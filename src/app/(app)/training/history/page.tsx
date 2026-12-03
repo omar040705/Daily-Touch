@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PageHeader } from '@/components/page-header';
 import { getDrillHistory } from '@/lib/drills/queries';
 import { requirePageUserId } from '@/lib/drills/session';
 import { HistoryList } from './history-list';
@@ -10,11 +10,13 @@ export default async function DrillHistoryPage() {
   const firstPage = await getDrillHistory(userId, { limit: PAGE_SIZE });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <Link href="/training" className="text-sm text-muted-foreground hover:underline">
-        ← All drills
-      </Link>
-      <h1 className="text-3xl font-bold tracking-tight">Training history</h1>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader
+        back={{ href: '/training', label: 'All drills' }}
+        eyebrow="Training Ground"
+        title="History"
+        description="Every drill you've completed, newest first."
+      />
       <HistoryList initial={firstPage} pageSize={PAGE_SIZE} />
     </div>
   );

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { PageHeader } from '@/components/page-header';
 import { today } from '@/lib/dates';
 import { requirePageUserId } from '@/lib/drills/session';
 import { getUserPosition } from '@/lib/matches/queries';
@@ -10,10 +10,11 @@ export default async function NewMatchPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Link href="/matchday" className="text-sm text-muted-foreground hover:underline">
-        ← Matchday
-      </Link>
-      <h1 className="text-3xl font-bold tracking-tight">Log a match</h1>
+      <PageHeader
+        back={{ href: '/matchday', label: 'Matchday' }}
+        eyebrow="Matchday"
+        title="Log a match"
+      />
       <MatchForm today={today()} isGoalkeeper={position === 'goalkeeper'} />
     </div>
   );

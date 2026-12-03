@@ -1,5 +1,6 @@
 'use client';
 
+import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -23,7 +24,8 @@ export function LogoutButton() {
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={logout} disabled={pending}>
+    <Button variant="ghost" size="sm" onClick={logout} disabled={pending} className="h-9 px-3">
+      <LogOut aria-hidden="true" />
       Log out
     </Button>
   );

@@ -51,7 +51,7 @@ export function LoginForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">Log in</CardTitle>
+        <CardTitle className="font-display text-3xl font-extrabold uppercase">Log in</CardTitle>
         <CardDescription>Welcome back. Time for your daily touch.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -75,7 +75,7 @@ export function LoginForm() {
             onChange={setPassword}
             error={fieldErrors.password?.[0]}
           />
-          <Button type="submit" disabled={pending} className="w-full">
+          <Button type="submit" disabled={pending} className="h-10 w-full font-bold">
             {pending ? 'Logging in…' : 'Log in'}
           </Button>
           <div className="flex justify-between text-sm text-muted-foreground">

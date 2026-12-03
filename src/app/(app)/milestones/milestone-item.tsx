@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { Coins } from '@/components/coins';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,10 +62,15 @@ export function MilestoneItem({ milestone: m }: { milestone: MilestoneDto }) {
   }
 
   return (
-    <li className="flex items-center gap-3 rounded-lg border px-3 py-2">
+    <li
+      className={cn(
+        'flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2',
+        m.completed ? 'border-[#3a4a1c] bg-boost' : 'bg-background',
+      )}
+    >
       <input
         type="checkbox"
-        className="size-4 shrink-0 accent-primary disabled:cursor-not-allowed"
+        className="size-5 shrink-0 accent-primary disabled:cursor-not-allowed"
         checked={m.completed}
         disabled={m.completed || pending || editing}
         onChange={claim}
@@ -114,12 +120,10 @@ export function MilestoneItem({ milestone: m }: { milestone: MilestoneDto }) {
             {m.title}
           </span>
           {m.completed ? (
-            <Badge variant="secondary">Claimed</Badge>
+            <Badge>Claimed</Badge>
           ) : (
             <>
-              <span className="text-xs whitespace-nowrap text-muted-foreground">
-                +{m.rewardCoins} coins
-              </span>
+              <Coins amount={m.rewardCoins} sign className="text-xs whitespace-nowrap text-gold" />
               <Button
                 size="xs"
                 variant="ghost"

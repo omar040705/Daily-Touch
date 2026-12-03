@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge } from '@/components/ui/badge';
+import { BoostChip } from '@/components/coins';
+import { PageHeader, SectionTitle } from '@/components/page-header';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { uuidParam } from '@/lib/api/validation';
 import { BOOST_MULTIPLIER } from '@/lib/constants';
 import { requirePageUserId } from '@/lib/drills/session';
@@ -32,31 +32,36 @@ export default async function MatchPage(props: PageProps<'/matchday/[id]'>) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Link href="/matchday" className="text-sm text-muted-foreground hover:underline">
-        ← Matchday
-      </Link>
+      <PageHeader
+        back={{ href: '/matchday', label: 'Matchday' }}
+        eyebrow={`Match · ${m.minutesPlayed} minutes`}
+        title={formatLongDate(m.playedOn)}
+        actions={
+          <>
+            <Link
+              href={`/matchday/${m.id}/edit`}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Edit
+            </Link>
+            <DeleteMatch matchId={m.id} />
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">{formatLongDate(m.playedOn)}</h1>
-        <div className="flex gap-2">
-          <Link href={`/matchday/${m.id}/edit`} className={buttonVariants({ variant: 'outline' })}>
-            Edit
-          </Link>
-          <DeleteMatch matchId={m.id} />
-        </div>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Boost</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm">
+      <section className="rounded-2xl border bg-card p-5">
+        <SectionTitle className="text-2xl">Boost</SectionTitle>
+        <div className="mt-3 text-sm">
           {boost ? (
-            <p className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{categoryName(boost.categorySlug)}</span>
-              <Badge className={boost.active ? 'bg-amber-400 text-black' : undefined}>
-                ×{BOOST_MULTIPLIER}
-              </Badge>
+            <p className="flex flex-wrap items-center gap-3">
+              {boost.active ? (
+                <BoostChip multiplier={BOOST_MULTIPLIER} />
+              ) : (
+                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold">
+                  {BOOST_MULTIPLIER}× XP
+                </span>
+              )}
+              <span className="font-semibold">{categoryName(boost.categorySlug)}</span>
               <span className="text-muted-foreground">
                 {boost.active
                   ? `active until ${formatShortDate(boost.expiresOn)}`
@@ -66,24 +71,21 @@ export default async function MatchPage(props: PageProps<'/matchday/[id]'>) {
           ) : (
             <p className="text-muted-foreground">This match didn&apos;t earn a boost.</p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Stats</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-            {stats.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4 border-b py-1">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-medium tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
+      <section className="overflow-hidden rounded-2xl border">
+        <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3">
+          {stats.map(([label, value]) => (
+            <div key={label} className="bg-card p-4">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 font-display text-3xl leading-none font-black tabular-nums">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }

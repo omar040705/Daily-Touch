@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Coins } from '@/components/coins';
 import { Input } from '@/components/ui/input';
 import type { Period } from '@/lib/milestones/rules';
 import type { MilestoneDto } from '@/lib/milestones/types';
@@ -62,21 +62,24 @@ export function MilestoneSection({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-baseline justify-between gap-2">
-          <CardTitle className="text-lg">{heading}</CardTitle>
-          <span className="text-sm text-muted-foreground">
-            {used}/{limit} used
-          </span>
+    <section className="overflow-hidden rounded-2xl border bg-card">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b bg-panel px-5 py-4">
+        <div>
+          <h2 className="font-display text-3xl leading-none font-extrabold uppercase">{heading}</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            {subheading} · <Coins amount={reward} sign className="text-gold" /> each
+          </p>
         </div>
-        <CardDescription>
-          {subheading} · +{reward} coins each
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        <span className="font-display text-3xl leading-none font-black">
+          {used}
+          <span className="text-muted-foreground">/{limit}</span>
+        </span>
+      </header>
+      <div className="space-y-4 p-5">
         {milestones.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No goals yet. Add one below.</p>
+          <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+            No goals yet. Add one below.
+          </p>
         ) : (
           <ul className="space-y-2">
             {milestones.map((m) => (
@@ -108,7 +111,7 @@ export function MilestoneSection({
             {error && <p className="text-sm text-destructive">{error}</p>}
           </form>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

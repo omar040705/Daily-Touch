@@ -1,16 +1,25 @@
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
+import { BoostChip, Coins } from '@/components/coins';
+import { PageHeader } from '@/components/page-header';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { db } from '@/db';
+import { getActiveBoosts } from '@/lib/boosts';
 import { ATTRIBUTES, BOOST_MULTIPLIER, CATEGORIES } from '@/lib/constants';
 import { listDrills } from '@/lib/drills/queries';
-import { difficultyFor } from '@/lib/drills/rules';
+import { difficultyFor, xpWithMultiplier } from '@/lib/drills/rules';
 import { drillListQuerySchema, type DrillListQuery } from '@/lib/drills/schemas';
 import { requirePageUserId } from '@/lib/drills/session';
+import { categoryName, formatShortDate } from '@/lib/matches/rules';
 import { cn } from '@/lib/utils';
 import { AttributeFilter } from './attribute-filter';
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+const DIFFICULTY_CLASS = {
+  easy: 'bg-[#1f3a2a] text-[#8fe0ae]',
+  medium: 'bg-[#3a3219] text-[#f2d675]',
+  hard: 'bg-[#3d1e1c] text-[#ff9e8f]',
+} as const;
 
 function filterHref(filters: DrillListQuery) {
   const qs = new URLSearchParams();
@@ -18,6 +27,15 @@ function filterHref(filters: DrillListQuery) {
   if (filters.attribute) qs.set('attribute', filters.attribute);
   const s = qs.toString();
   return s ? `/training?${s}` : '/training';
+}
+
+function chipClass(active: boolean) {
+  return cn(
+    'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors',
+    active
+      ? 'border-primary bg-primary text-primary-foreground'
+      : 'border-input text-muted-foreground hover:border-foreground/40 hover:text-foreground',
+  );
 }
 
 export default async function TrainingPage(props: PageProps<'/training'>) {
@@ -36,43 +54,60 @@ export default async function TrainingPage(props: PageProps<'/training'>) {
     CATEGORIES.find((c) => c.slug === filters.category) ??
     CATEGORIES.find((c) => c.id === attribute?.categoryId);
 
-  const drills = await listDrills(userId, filters);
+  const [drills, boosts] = await Promise.all([
+    listDrills(userId, filters),
+    getActiveBoosts(db, userId),
+  ]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Training Ground</h1>
-          <p className="mt-1 text-muted-foreground">
-            Pick a drill, do it, then mark it complete to earn XP and coins.
-          </p>
+    <div className="space-y-7">
+      <PageHeader
+        eyebrow="Training Ground"
+        title={
+          <>
+            Pick a drill.
+            <br />
+            Move a number.
+          </>
+        }
+        description="Do the drill, then mark it complete to earn XP for its attribute and coins."
+        actions={
+          <Link
+            href="/training/history"
+            className={buttonVariants({ variant: 'outline', size: 'lg' })}
+          >
+            History
+          </Link>
+        }
+      />
+
+      {boosts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#3a4a1c] bg-boost px-4 py-3 text-sm">
+          <BoostChip multiplier={BOOST_MULTIPLIER} />
+          <span>
+            {boosts
+              .map((b) => `${categoryName(b.categorySlug)} until ${formatShortDate(b.expiresOn)}`)
+              .join(' · ')}
+            . Coins aren&apos;t boosted.
+          </span>
         </div>
-        <Link href="/training/history" className={buttonVariants({ variant: 'outline' })}>
-          History
-        </Link>
-      </div>
+      )}
 
       <div className="space-y-3">
         <nav aria-label="Categories" className="flex flex-wrap gap-2">
           <Link
             href="/training"
             aria-current={!activeCategory ? 'page' : undefined}
-            className={buttonVariants({
-              variant: activeCategory ? 'outline' : 'default',
-              size: 'sm',
-            })}
+            className={chipClass(!activeCategory)}
           >
-            All
+            All drills
           </Link>
           {CATEGORIES.map((c) => (
             <Link
               key={c.id}
               href={filterHref({ category: c.slug })}
               aria-current={activeCategory?.id === c.id ? 'page' : undefined}
-              className={buttonVariants({
-                variant: activeCategory?.id === c.id ? 'default' : 'outline',
-                size: 'sm',
-              })}
+              className={chipClass(activeCategory?.id === c.id)}
             >
               {c.name}
             </Link>
@@ -91,44 +126,55 @@ export default async function TrainingPage(props: PageProps<'/training'>) {
       </div>
 
       {drills.length === 0 ? (
-        <p className="text-muted-foreground">No drills match this filter.</p>
+        <p className="rounded-2xl border border-dashed p-8 text-center text-muted-foreground">
+          No drills match this filter.
+        </p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4">
           {drills.map((d) => {
             const difficulty = difficultyFor(d.points);
+            const label = CATEGORIES.find((c) => c.id === d.category.id)?.label ?? d.category.name;
             return (
               <li key={d.id}>
                 <Link
                   href={`/training/${d.id}`}
-                  className="block h-full rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  className={cn(
+                    'group flex h-full flex-col gap-3 rounded-2xl border bg-card p-5 transition-colors hover:border-foreground/30 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                    d.boosted && 'border-[#3a4a1c]',
+                  )}
                 >
-                  <Card
-                    className={cn(
-                      'h-full transition-colors hover:bg-muted/50',
-                      d.boosted && 'ring-amber-400/60',
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold tracking-[0.1em] text-muted-foreground">
+                      {label}
+                      {d.boosted && <span className="text-primary"> · BOOSTED</span>}
+                    </span>
+                    {difficulty && (
+                      <span
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-xs font-bold capitalize',
+                          DIFFICULTY_CLASS[difficulty],
+                        )}
+                      >
+                        {difficulty}
+                      </span>
                     )}
-                  >
-                    <CardHeader>
-                      <CardTitle>{d.name}</CardTitle>
-                      <CardDescription>
-                        {d.attribute.name} · {d.category.name}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="mt-auto flex flex-wrap items-center gap-2">
-                      {difficulty && (
-                        <Badge variant="secondary" className="capitalize">
-                          {difficulty}
-                        </Badge>
-                      )}
-                      <span className="text-sm font-medium">{d.points} XP</span>
-                      <span className="text-sm text-muted-foreground">🪙 {d.coinReward}</span>
-                      {d.boosted && (
-                        <Badge className="bg-amber-400 text-black">
-                          Boosted ×{BOOST_MULTIPLIER}
-                        </Badge>
-                      )}
-                    </CardContent>
-                  </Card>
+                  </div>
+                  <h2 className="font-display text-[28px] leading-none font-extrabold uppercase group-hover:text-primary">
+                    {d.name}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">{d.attribute.name}</p>
+                  <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+                    {d.description}
+                  </p>
+                  <div className="flex items-center justify-between gap-3 border-t pt-3 font-mono text-sm">
+                    <span className="flex gap-3">
+                      <span className="text-primary">
+                        +{d.boosted ? xpWithMultiplier(d.points, BOOST_MULTIPLIER) : d.points} XP
+                      </span>
+                      <Coins amount={d.coinReward} sign className="text-gold" />
+                    </span>
+                    <span className="font-sans text-sm font-semibold text-foreground">Open →</span>
+                  </div>
                 </Link>
               </li>
             );

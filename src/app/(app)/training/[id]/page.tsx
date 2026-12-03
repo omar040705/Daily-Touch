@@ -1,11 +1,12 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { BoostChip, Coins } from '@/components/coins';
+import { PageHeader, SectionTitle } from '@/components/page-header';
 import { uuidParam } from '@/lib/api/validation';
+import { CATEGORIES } from '@/lib/constants';
 import { getDrillDetail } from '@/lib/drills/queries';
 import { difficultyFor, xpWithMultiplier } from '@/lib/drills/rules';
 import { requirePageUserId } from '@/lib/drills/session';
+import { formatShortDate } from '@/lib/matches/rules';
 import { CompletePanel } from './complete-panel';
 
 export default async function DrillPage(props: PageProps<'/training/[id]'>) {
@@ -18,61 +19,55 @@ export default async function DrillPage(props: PageProps<'/training/[id]'>) {
   const { drill, completionsToday, dailyLimit, activeBoost } = detail;
   const difficulty = difficultyFor(drill.points);
   const boostedXp = activeBoost ? xpWithMultiplier(drill.points, activeBoost.multiplier) : null;
+  const label = CATEGORIES.find((c) => c.id === drill.category.id)?.label ?? drill.category.name;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <Link href="/training" className="text-sm text-muted-foreground hover:underline">
-        ← All drills
-      </Link>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader
+        back={{ href: '/training', label: 'All drills' }}
+        eyebrow={`${label} · ${drill.attribute.name}`}
+        title={drill.name}
+      />
 
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{drill.name}</h1>
-        <p className="mt-1 text-muted-foreground">
-          {drill.attribute.name} · {drill.category.name}
+      <section className="rounded-2xl border bg-card p-6">
+        <SectionTitle className="text-2xl">How to do it</SectionTitle>
+        <p className="mt-3 leading-relaxed whitespace-pre-line text-[#c8cfd8]">
+          {drill.description}
         </p>
-      </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>How to do it</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="leading-relaxed whitespace-pre-line">{drill.description}</p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Rewards</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {difficulty && (
-              <Badge variant="secondary" className="capitalize">
-                {difficulty}
-              </Badge>
-            )}
+      <section className="grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-3">
+        <div className="bg-card p-5">
+          <p className="text-xs text-muted-foreground">Difficulty</p>
+          <p className="mt-1 font-display text-3xl font-black uppercase">{difficulty ?? '—'}</p>
+        </div>
+        <div className="bg-card p-5">
+          <p className="text-xs text-muted-foreground">XP to {drill.attribute.name}</p>
+          <p className="mt-1 font-display text-3xl font-black text-primary">
             {boostedXp !== null ? (
-              <span className="font-medium">
-                <s className="text-muted-foreground">{drill.points}</s> {boostedXp} XP{' '}
-                {drill.attribute.name}
-              </span>
+              <>
+                <s className="mr-2 text-xl text-muted-foreground">{drill.points}</s>+{boostedXp}
+              </>
             ) : (
-              <span className="font-medium">
-                {drill.points} XP {drill.attribute.name}
-              </span>
+              <>+{drill.points}</>
             )}
-            <span className="text-muted-foreground">🪙 {drill.coinReward} coins</span>
-          </div>
-          {activeBoost && (
-            <p className="text-sm">
-              <Badge className="bg-amber-400 text-black">Boosted ×{activeBoost.multiplier}</Badge>{' '}
-              {drill.category.name} drills give extra XP until {activeBoost.expiresOn}, thanks to a
-              recent match. Coins aren&apos;t boosted.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          </p>
+        </div>
+        <div className="bg-card p-5">
+          <p className="text-xs text-muted-foreground">Coins</p>
+          <p className="mt-1 font-display text-3xl font-black">
+            <Coins amount={drill.coinReward} sign className="font-display" />
+          </p>
+        </div>
+      </section>
+
+      {activeBoost && (
+        <p className="flex flex-wrap items-center gap-3 rounded-xl border border-[#3a4a1c] bg-boost px-4 py-3 text-sm">
+          <BoostChip multiplier={activeBoost.multiplier} />
+          {drill.category.name} drills give extra XP until {formatShortDate(activeBoost.expiresOn)},
+          thanks to a recent match. Coins aren&apos;t boosted.
+        </p>
+      )}
 
       <CompletePanel
         drillId={drill.id}
