@@ -31,14 +31,14 @@ npm run dev                 # http://localhost:3000
 
 | var | value |
 | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | `http://127.0.0.1:54321` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `http://127.0.0.1:44321` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `PUBLISHABLE_KEY` (or `ANON_KEY`) from `npx supabase status` |
 | `SUPABASE_SERVICE_ROLE_KEY` | `SERVICE_ROLE_KEY` from `npx supabase status` |
-| `DATABASE_URL`, `DIRECT_URL` | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
+| `DATABASE_URL`, `DIRECT_URL` | `postgresql://postgres:postgres@127.0.0.1:44322/postgres` |
 | `DEV_SEED_PASSWORD` | any password (8+ chars) for `dev1@dailytouch.test` / `dev2@dailytouch.test` |
 | `ALLOW_DEV_SEED` | `true` (local only, never on Vercel) |
 
-Local Studio (DB browser): http://127.0.0.1:54323. Stop the stack with `npx supabase stop`.
+Local Studio (DB browser): http://127.0.0.1:44323. Stop the stack with `npx supabase stop`.
 
 ## Commands
 | command | does |
