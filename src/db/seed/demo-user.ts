@@ -1,5 +1,6 @@
 // Creates (or rebuilds) the presentation demo account with ~2.5 months of made-up history.
-//   $env:DEMO_EMAIL='...'; $env:DEMO_PASSWORD='...'; npx tsx src/db/seed/demo-user.ts <local|cloud>
+//   npx tsx src/db/seed/demo-user.ts <local|cloud>
+// with DEMO_EMAIL and DEMO_PASSWORD set in the shell or in .env.demo.
 // "cloud" loads .env.local.cloud-backup, "local" loads .env.local. Re-running wipes the demo
 // profile (and everything that cascades from it) and rebuilds it; the auth user is kept.
 import { config } from 'dotenv';
@@ -7,6 +8,8 @@ import { config } from 'dotenv';
 const target = process.argv[2];
 if (target !== 'local' && target !== 'cloud') throw new Error('Argument: local or cloud');
 config({ path: target === 'cloud' ? '.env.local.cloud-backup' : '.env.local', quiet: true });
+// DEMO_EMAIL and DEMO_PASSWORD can live in .env.demo (gitignored) instead of the shell.
+config({ path: '.env.demo', quiet: true });
 
 const USERNAME = 'mungai';
 const COINS = 7900;
@@ -109,6 +112,19 @@ const WEEKLY_TITLES = [
   'Two long-shot sessions this week',
   'Hit 80% on target in finishing drills',
   'Watch a full match and note winger runs',
+];
+
+/**
+ * Logged matches. A boost lasts from the match day to 7 days after (docs/decisions.md#boosts-matchday),
+ * so every match is at least 8 days old and none is active. Comments name the boost it gave.
+ */
+const MATCHES = [
+  { daysAgo: 68, minutes: 90, goals: 1, assists: 1, shots: 4, dribbles: 6, passes: 31, tackles: 1 }, // mental
+  { daysAgo: 55, minutes: 75, goals: 0, assists: 1, shots: 2, dribbles: 7, passes: 27, tackles: 2 }, // technical
+  { daysAgo: 41, minutes: 90, goals: 2, assists: 0, shots: 5, dribbles: 5, passes: 24, tackles: 0 }, // mental
+  { daysAgo: 30, minutes: 64, goals: 1, assists: 0, shots: 3, dribbles: 4, passes: 19, tackles: 1 }, // shooting
+  { daysAgo: 19, minutes: 90, goals: 0, assists: 0, shots: 1, dribbles: 8, passes: 35, tackles: 2 }, // technical
+  { daysAgo: 11, minutes: 82, goals: 1, assists: 2, shots: 4, dribbles: 9, passes: 33, tackles: 1 }, // mental
 ];
 
 // Seeded random so a rebuild gives the same history.
@@ -288,6 +304,21 @@ async function main() {
       );
     }
 
+    const matchRows = MATCHES.map((m) => {
+      if (m.daysAgo < 8) throw new Error('A match under 8 days old would leave a boost active');
+      return {
+        userId: id,
+        playedOn: addDays(todayStr, -m.daysAgo),
+        minutesPlayed: m.minutes,
+        goals: m.goals,
+        assists: m.assists,
+        shotsOnTarget: m.shots,
+        dribblesCompleted: m.dribbles,
+        passesCompleted: m.passes,
+        tacklesWon: m.tackles,
+      };
+    });
+
     await db.transaction(async (tx) => {
       // Wipe any previous demo profile; its ratings, drills, milestones and cosmetics cascade.
       await tx.delete(schema.profiles).where(eq(schema.profiles.id, id));
@@ -308,6 +339,7 @@ async function main() {
         );
       await tx.insert(schema.drillCompletions).values(completions);
       await tx.insert(schema.milestones).values(milestoneRows);
+      await tx.insert(schema.matches).values(matchRows);
     });
 
     const done = milestoneRows.filter((m) => m.completed).length;
@@ -315,7 +347,7 @@ async function main() {
       `demo: ${USERNAME} overall ${overall}, ${COINS} coins, ${completions.length} drill ` +
         `completions (${toAppDate(completions[0].completedAt)} to ` +
         `${toAppDate(completions.at(-1)!.completedAt)}), ${milestoneRows.length} milestones ` +
-        `(${done} completed)`,
+        `(${done} completed), ${matchRows.length} matches (latest ${matchRows.at(-1)!.playedOn})`,
     );
   } finally {
     await closeDb();
